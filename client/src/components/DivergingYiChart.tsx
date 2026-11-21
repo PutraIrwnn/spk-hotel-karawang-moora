@@ -1,0 +1,201 @@
+import { formatDecimal4 } from '@shared/moora.ts';
+import type { MooraHotelResult } from '@shared/types.ts';
+
+interface DivergingYiChartProps {
+  results: MooraHotelResult[];
+  selectedCode?: string | null;
+  onSelectHotel?: (code: string) => void;
+  title?: string;
+}
+
+export function DivergingYiChart({
+  results,
+  selectedCode,
+  onSelectHotel,
+  title = 'Distribusi Nilai Optimasi MOORA (Yi = Benefit - Cost)',
+}: DivergingYiChartProps) {
+  if (results.length === 0) {
+    return null;
+  }
+
+  const minYi = Math.min(0, ...results.map((r) => r.yi));
+  const maxYi = Math.max(0, ...results.map((r) => r.yi));
+  const rawSpan = Math.max(0.05, maxYi - minYi);
+  const domainMin = Math.min(-0.02, minYi - rawSpan * 0.08);
+  const domainMax = Math.max(0.04, maxYi + rawSpan * 0.12);
+  const domainSpan = domainMax - domainMin;
+
+  const plotLeft = 268;
+  const plotWidth = 382;
+  const zeroX = plotLeft + ((0 - domainMin) / domainSpan) * plotWidth;
+
+  const rowHeight = 32;
+  const topPad = 42;
+  const bottomPad = 24;
+  const svgHeight = topPad + results.length * rowHeight + bottomPad;
+
+  const valueToX = (val: number) => plotLeft + ((val - domainMin) / domainSpan) * plotWidth;
+
+  return (
+    <section className="editorial-panel print-avoid-break overflow-hidden">
+      <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/50 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">
+            {title}
+          </h3>
+          <div className="flex items-center gap-4 text-xs text-[var(--ink-secondary)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--brand-pine)]" />
+              Positif (Y<sub>i</sub> &ge; 0)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--cost-terracotta)]" />
+              Negatif (Y<sub>i</sub> &lt; 0)
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto p-3 sm:p-4">
+        <svg
+          viewBox={`0 0 760 ${svgHeight}`}
+          className="block h-auto min-w-[640px] w-full"
+          role="img"
+          aria-label="Grafik batang diverging nilai optimasi MOORA positif dan negatif"
+        >
+          {/* Baseline zero header & axis */}
+          <text
+            x={zeroX}
+            y="18"
+            textAnchor="middle"
+            fontSize="10"
+            fontWeight="700"
+            fill="#574d43"
+            style={{ fontVariantNumeric: 'tabular-nums' }}
+          >
+            0,0000
+          </text>
+          <line
+            x1={plotLeft}
+            y1="26"
+            x2={plotLeft + plotWidth}
+            y2="26"
+            stroke="#e4ddd0"
+            strokeWidth="1"
+          />
+          <line
+            x1={zeroX}
+            y1="24"
+            x2={zeroX}
+            y2={svgHeight - bottomPad + 6}
+            stroke="#574d43"
+            strokeWidth="1.5"
+          />
+
+          {/* Vertical subtle border guides */}
+          <line
+            x1={plotLeft}
+            y1="26"
+            x2={plotLeft}
+            y2={svgHeight - bottomPad + 6}
+            stroke="#ece6da"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+          />
+          <line
+            x1={plotLeft + plotWidth}
+            y1="26"
+            x2={plotLeft + plotWidth}
+            y2={svgHeight - bottomPad + 6}
+            stroke="#ece6da"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+          />
+
+          {results.map((item, idx) => {
+            const y = topPad + idx * rowHeight;
+            const barCenterY = y + rowHeight / 2;
+            const isSelected = selectedCode === item.hotel.code;
+            const isNegative = item.yi < 0;
+            const valX = valueToX(item.yi);
+            const barX = isNegative ? valX : zeroX;
+            const barW = Math.max(2, Math.abs(valX - zeroX));
+            const label =
+              item.hotel.name.length > 26
+                ? `${item.hotel.name.slice(0, 24)}..`
+                : item.hotel.name;
+
+            return (
+              <g
+                key={item.hotel.code}
+                onClick={onSelectHotel ? () => onSelectHotel(item.hotel.code) : undefined}
+                style={{ cursor: onSelectHotel ? 'pointer' : 'default' }}
+              >
+                <rect
+                  x="4"
+                  y={y + 2}
+                  width="752"
+                  height={rowHeight - 4}
+                  rx="6"
+                  fill={isSelected ? '#edf5f1' : idx % 2 === 1 ? '#faf7f1' : 'transparent'}
+                />
+                <text
+                  x="14"
+                  y={barCenterY + 4}
+                  fontSize="11"
+                  fontWeight="700"
+                  fill={item.rank <= 3 ? '#1f5e47' : '#6b6055'}
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
+                >
+                  #{item.rank}
+                </text>
+                <text
+                  x="46"
+                  y={barCenterY + 4}
+                  fontSize="11"
+                  fontWeight="700"
+                  fill="#40372f"
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {item.hotel.code}
+                </text>
+                <text
+                  x="84"
+                  y={barCenterY + 4}
+                  fontSize="11.5"
+                  fontWeight={isSelected ? '700' : '500'}
+                  fill="#29221c"
+                >
+                  {label}
+                </text>
+
+                <rect
+                  x={barX}
+                  y={y + 7}
+                  width={barW}
+                  height={rowHeight - 14}
+                  rx="3"
+                  fill={isNegative ? '#b34625' : '#1f5e47'}
+                  opacity={isSelected ? 1 : 0.88}
+                />
+
+                <text
+                  x="744"
+                  y={barCenterY + 4}
+                  textAnchor="end"
+                  fontSize="11.5"
+                  fontWeight="700"
+                  fill={isNegative ? '#983519' : '#1b503c'}
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {item.yi > 0 ? '+' : ''}
+                  {formatDecimal4(item.yi)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </section>
+  );
+}

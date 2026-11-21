@@ -259,3 +259,21 @@ export function convertHotelToMatrixRow(
   const c5 = convertStarClassToScale(hotel.starClass);
   return [c1, c2, c3, c4, c5];
 }
+
+export interface CorridorSvgPoint {
+  x: number;
+  y: number;
+  isOutOfCorridor: boolean;
+}
+
+export function projectKarawangCoordToSvg(lat: number, lng: number): CorridorSvgPoint {
+  const { minLat, maxLat, minLng, maxLng } = KARAWANG_CORRIDOR_VIEWPORT;
+  const rawX = 32 + ((lng - minLng) / (maxLng - minLng)) * 736;
+  const rawY = 32 + ((maxLat - lat) / (maxLat - minLat)) * 376;
+  const isOutOfCorridor = rawX < 32 || rawX > 768 || rawY < 32 || rawY > 408;
+  return {
+    x: Math.min(768, Math.max(32, rawX)),
+    y: Math.min(408, Math.max(32, rawY)),
+    isOutOfCorridor,
+  };
+}

@@ -217,3 +217,20 @@ test('evaluateTravelerRecommendations supports global_mask, fallback when m<2, a
   assert.equal(revEval.rankReversals[0]!.higherInSubset, 'R1');
   assert.equal(revEval.rankReversals[0]!.lowerInSubset, 'R2');
 });
+
+import { projectKarawangCoordToSvg } from '../shared/rubric.ts';
+
+test('projectKarawangCoordToSvg places main corridor hotels inside bounds and clamps out-of-corridor coordinates', () => {
+  const a3 = PAPER_BASELINE_HOTELS.find((h) => h.code === 'A3')!;
+  const inside = projectKarawangCoordToSvg(a3.latitude, a3.longitude);
+  assert.equal(inside.isOutOfCorridor, false);
+  assert.ok(inside.x >= 32 && inside.x <= 768);
+  assert.ok(inside.y >= 32 && inside.y <= 408);
+
+  const cikampek = projectKarawangCoordToSvg(-6.42, 107.48);
+  assert.equal(cikampek.isOutOfCorridor, true);
+  assert.ok(cikampek.x >= 32 && cikampek.x <= 768);
+  assert.ok(cikampek.y >= 32 && cikampek.y <= 408);
+  assert.equal(cikampek.x, 768);
+  assert.equal(cikampek.y, 408);
+});
