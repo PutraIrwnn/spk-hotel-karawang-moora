@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -8,8 +14,8 @@ import {
   RotateCcw,
   Save,
   Trash2,
-} from 'lucide-react';
-import { formatRupiah } from '@shared/moora.ts';
+} from "lucide-react";
+import { formatRupiah } from "@shared/moora.ts";
 import {
   calculateFacilityIndex,
   convertHotelToMatrixRow,
@@ -17,7 +23,7 @@ import {
   FACILITY_CATALOG,
   KARAWANG_VALIDATION_BOUNDS,
   projectKarawangCoordToSvg,
-} from '@shared/rubric.ts';
+} from "@shared/rubric.ts";
 import type {
   CriterionCode,
   FacilityKey,
@@ -25,9 +31,9 @@ import type {
   HotelRecord,
   RevisionMeta,
   TollGateName,
-} from '@shared/types.ts';
-import { hotelInputSchema } from '@shared/validation.ts';
-import { useAppState } from '../context/AppStateContext.tsx';
+} from "@shared/types.ts";
+import { hotelInputSchema } from "@shared/validation.ts";
+import { useAppState } from "../context/AppStateContext.tsx";
 import {
   ApiClientError,
   createHotel,
@@ -38,7 +44,7 @@ import {
   resetAdminBaseline,
   updateAdminWeights,
   updateHotel,
-} from '../lib/api.ts';
+} from "../lib/api.ts";
 
 interface HotelFormState {
   name: string;
@@ -58,18 +64,18 @@ interface HotelFormState {
 
 function emptyHotelForm(): HotelFormState {
   return {
-    name: '',
-    paperAlias: '',
-    area: 'Telukjambe Timur',
-    address: '',
-    roomRateIdr: '550000',
-    tollDistanceKm: '2.5',
-    nearestTollGate: 'GT Karawang Barat',
-    reviewRating: '4.3',
-    starClass: '3',
-    latitude: '-6.332',
-    longitude: '107.295',
-    facilities: ['restoran_sarapan', 'wifi_cepat', 'parkir'],
+    name: "",
+    paperAlias: "",
+    area: "Telukjambe Timur",
+    address: "",
+    roomRateIdr: "550000",
+    tollDistanceKm: "2.5",
+    nearestTollGate: "GT Karawang Barat",
+    reviewRating: "4.3",
+    starClass: "3",
+    latitude: "-6.332",
+    longitude: "107.295",
+    facilities: ["restoran_sarapan", "wifi_cepat", "parkir"],
     dataObservedAt: new Date().toISOString().slice(0, 7),
   };
 }
@@ -77,7 +83,7 @@ function emptyHotelForm(): HotelFormState {
 function hotelToFormState(h: HotelRecord): HotelFormState {
   return {
     name: h.name,
-    paperAlias: h.paperAlias ?? '',
+    paperAlias: h.paperAlias ?? "",
     area: h.area,
     address: h.address,
     roomRateIdr: String(h.roomRateIdr),
@@ -101,25 +107,36 @@ export function AdminPage() {
     refreshAdminSession,
   } = useAppState();
 
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState("admin");
+  const [password, setPassword] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{
+    type: "ok" | "err";
+    text: string;
+  } | null>(null);
   const [revisions, setRevisions] = useState<RevisionMeta[]>([]);
 
   const [editingHotelId, setEditingHotelId] = useState<number | null>(null);
-  const [editingOriginalCoords, setEditingOriginalCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [editingOriginalCoords, setEditingOriginalCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   const [form, setForm] = useState<HotelFormState>(emptyHotelForm);
-  const [formErrorDetails, setFormErrorDetails] = useState<Record<string, string[]> | null>(null);
+  const [formErrorDetails, setFormErrorDetails] = useState<Record<
+    string,
+    string[]
+  > | null>(null);
   const [savingHotel, setSavingHotel] = useState(false);
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmResetBaseline, setConfirmResetBaseline] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  const [weightsDraft, setWeightsDraft] = useState<Record<CriterionCode, number>>({
+  const [weightsDraft, setWeightsDraft] = useState<
+    Record<CriterionCode, number>
+  >({
     C1: 25,
     C2: 20,
     C3: 15,
@@ -161,14 +178,20 @@ export function AdminPage() {
     if (err instanceof ApiClientError) {
       if (err.status === 401) {
         void refreshAdminSession();
-        setFeedback({ type: 'err', text: 'Sesi admin telah berakhir. Silakan login kembali.' });
+        setFeedback({
+          type: "err",
+          text: "Sesi admin telah berakhir. Silakan login kembali.",
+        });
         return;
       }
       setFormErrorDetails(err.details ?? null);
-      setFeedback({ type: 'err', text: err.message });
+      setFeedback({ type: "err", text: err.message });
       return;
     }
-    setFeedback({ type: 'err', text: err instanceof Error ? err.message : fallbackText });
+    setFeedback({
+      type: "err",
+      text: err instanceof Error ? err.message : fallbackText,
+    });
   };
 
   const handleLogin = async (e: FormEvent) => {
@@ -178,11 +201,14 @@ export function AdminPage() {
     try {
       const session = await loginAdmin(username.trim(), password);
       setAdminSession({ ...session, showDemoHint: adminSession.showDemoHint });
-      setPassword('');
-      setFeedback({ type: 'ok', text: `Berhasil masuk sebagai ${session.username ?? 'admin'}.` });
+      setPassword("");
+      setFeedback({
+        type: "ok",
+        text: `Berhasil masuk sebagai ${session.username ?? "admin"}.`,
+      });
       void loadRevisions();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Gagal login admin.');
+      setAuthError(err instanceof Error ? err.message : "Gagal login admin.");
     } finally {
       setAuthSubmitting(false);
     }
@@ -192,7 +218,10 @@ export function AdminPage() {
     try {
       await logoutAdmin();
     } finally {
-      setAdminSession({ authenticated: false, showDemoHint: adminSession.showDemoHint });
+      setAdminSession({
+        authenticated: false,
+        showDemoHint: adminSession.showDemoHint,
+      });
       setFeedback(null);
       setRevisions([]);
     }
@@ -271,7 +300,10 @@ export function AdminPage() {
     const parsed = hotelInputSchema.safeParse(candidate);
     if (!parsed.success) {
       setFormErrorDetails(parsed.error.flatten().fieldErrors);
-      setFeedback({ type: 'err', text: 'Periksa kembali kolom formulir hotel yang belum valid.' });
+      setFeedback({
+        type: "err",
+        text: "Periksa kembali kolom formulir hotel yang belum valid.",
+      });
       return;
     }
 
@@ -279,15 +311,21 @@ export function AdminPage() {
     try {
       if (editingHotelId !== null) {
         const updated = await updateHotel(editingHotelId, parsed.data);
-        setFeedback({ type: 'ok', text: `Data hotel ${updated.code} (${updated.name}) berhasil diperbarui.` });
+        setFeedback({
+          type: "ok",
+          text: `Data hotel ${updated.code} (${updated.name}) berhasil diperbarui.`,
+        });
       } else {
         const created = await createHotel(parsed.data);
-        setFeedback({ type: 'ok', text: `Hotel baru ${created.code} (${created.name}) berhasil ditambahkan.` });
+        setFeedback({
+          type: "ok",
+          text: `Hotel baru ${created.code} (${created.name}) berhasil ditambahkan.`,
+        });
       }
       cancelEditHotel();
       await Promise.all([refreshBootstrap(), loadRevisions()]);
     } catch (err) {
-      handleApiError(err, 'Gagal menyimpan data hotel.');
+      handleApiError(err, "Gagal menyimpan data hotel.");
     } finally {
       setSavingHotel(false);
     }
@@ -301,15 +339,22 @@ export function AdminPage() {
       if (editingHotelId === hotel.id) {
         cancelEditHotel();
       }
-      setFeedback({ type: 'ok', text: `Hotel ${hotel.code} (${hotel.name}) dihapus dari katalog aktif.` });
+      setFeedback({
+        type: "ok",
+        text: `Hotel ${hotel.code} (${hotel.name}) dihapus dari katalog aktif.`,
+      });
       await Promise.all([refreshBootstrap(), loadRevisions()]);
     } catch (err) {
-      handleApiError(err, 'Gagal menghapus hotel.');
+      handleApiError(err, "Gagal menghapus hotel.");
     }
   };
 
   const weightsSum =
-    weightsDraft.C1 + weightsDraft.C2 + weightsDraft.C3 + weightsDraft.C4 + weightsDraft.C5;
+    weightsDraft.C1 +
+    weightsDraft.C2 +
+    weightsDraft.C3 +
+    weightsDraft.C4 +
+    weightsDraft.C5;
 
   const handleSaveWeights = async (e: FormEvent) => {
     e.preventDefault();
@@ -319,12 +364,12 @@ export function AdminPage() {
     try {
       await updateAdminWeights(weightsDraft);
       setFeedback({
-        type: 'ok',
+        type: "ok",
         text: `Bobot kriteria aktif berhasil diperbarui (${weightsDraft.C1}/${weightsDraft.C2}/${weightsDraft.C3}/${weightsDraft.C4}/${weightsDraft.C5}%).`,
       });
       await Promise.all([refreshBootstrap(), loadRevisions()]);
     } catch (err) {
-      handleApiError(err, 'Gagal memperbarui bobot kriteria.');
+      handleApiError(err, "Gagal memperbarui bobot kriteria.");
     } finally {
       setSavingWeights(false);
     }
@@ -338,12 +383,12 @@ export function AdminPage() {
       setConfirmResetBaseline(false);
       cancelEditHotel();
       setFeedback({
-        type: 'ok',
+        type: "ok",
         text: `Katalog dan bobot berhasil dikembalikan ke baseline artikel (Rev #${res.revision.revId}).`,
       });
       await Promise.all([refreshBootstrap(), loadRevisions()]);
     } catch (err) {
-      handleApiError(err, 'Gagal mereset baseline.');
+      handleApiError(err, "Gagal mereset baseline.");
     } finally {
       setResetting(false);
     }
@@ -364,9 +409,11 @@ export function AdminPage() {
 
           {adminSession.showDemoHint && (
             <div className="mt-4 rounded-lg border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)]/70 p-3 text-xs text-[var(--ink-primary)]">
-              <p className="font-semibold text-[var(--brand-pine)]">Kredensial Demo Lokal:</p>
+              <p className="font-semibold text-[var(--brand-pine)]">
+                Kredensial Demo Lokal:
+              </p>
               <p className="mt-1">
-                Username: <code className="font-bold">admin</code> · Password:{' '}
+                Username: <code className="font-bold">admin</code> · Password:{" "}
                 <code className="font-bold">karawang-spk-admin</code>
               </p>
             </div>
@@ -383,7 +430,10 @@ export function AdminPage() {
 
           <form onSubmit={handleLogin} className="mt-5 space-y-4">
             <div>
-              <label htmlFor="admin-username" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+              <label
+                htmlFor="admin-username"
+                className="block text-xs font-semibold text-[var(--ink-secondary)]"
+              >
                 Username Admin
               </label>
               <input
@@ -398,7 +448,10 @@ export function AdminPage() {
             </div>
 
             <div>
-              <label htmlFor="admin-password" className="block text-xs font-semibold text-[var(--ink-secondary)]">
+              <label
+                htmlFor="admin-password"
+                className="block text-xs font-semibold text-[var(--ink-secondary)]"
+              >
                 Password
               </label>
               <input
@@ -417,7 +470,7 @@ export function AdminPage() {
               disabled={authSubmitting}
               className="min-h-11 w-full rounded-lg bg-[var(--brand-pine)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)] disabled:opacity-60"
             >
-              {authSubmitting ? 'Memeriksa Sesi...' : 'Masuk ke Panel Admin'}
+              {authSubmitting ? "Memeriksa Sesi..." : "Masuk ke Panel Admin"}
             </button>
           </form>
         </section>
@@ -430,14 +483,19 @@ export function AdminPage() {
 
   return (
     <div className="space-y-6">
-      <section className="editorial-panel p-5">
+      <section className="border-t-2 border-[var(--ink-primary)] pt-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="section-title text-[var(--ink-primary)]">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--ink-secondary)]">
+              Otoritas Katalog &amp; Bobot Sistem
+            </p>
+            <h1 className="section-title mt-1 text-[var(--ink-primary)]">
               Panel Administrasi Katalog &amp; Bobot MOORA
             </h1>
             <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-              Masuk sebagai <strong>{adminSession.username ?? 'admin'}</strong> · Perubahan langsung memperbarui peringkat Wisatawan dan matriks Audit MOORA.
+              Masuk sebagai <strong>{adminSession.username ?? "admin"}</strong>{" "}
+              · Perubahan langsung memperbarui peringkat Wisatawan dan matriks
+              Audit MOORA.
             </p>
           </div>
 
@@ -453,14 +511,16 @@ export function AdminPage() {
               </button>
             ) : (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--cost-terracotta)] bg-[var(--cost-terracotta-soft)] px-3 py-1.5 text-xs">
-                <span className="font-semibold text-[var(--cost-terracotta)]">Kembalikan A1–A10 &amp; bobot asli?</span>
+                <span className="font-semibold text-[var(--cost-terracotta)]">
+                  Kembalikan A1–A10 &amp; bobot asli?
+                </span>
                 <button
                   type="button"
                   disabled={resetting}
                   onClick={() => void handleResetBaseline()}
                   className="min-h-11 rounded-lg bg-[var(--cost-terracotta)] px-3 py-2 font-semibold text-white"
                 >
-                  {resetting ? 'Mereset...' : 'Ya, Reset'}
+                  {resetting ? "Mereset..." : "Ya, Reset"}
                 </button>
                 <button
                   type="button"
@@ -486,13 +546,13 @@ export function AdminPage() {
         {feedback && (
           <div
             role="status"
-            className={`mt-4 flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium ${
-              feedback.type === 'ok'
-                ? 'border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)] text-[var(--brand-pine)]'
-                : 'border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] text-[var(--cost-terracotta)]'
+            className={`mt-4 flex items-center gap-2 rounded-md border px-4 py-2.5 text-xs font-medium ${
+              feedback.type === "ok"
+                ? "border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)] text-[var(--brand-pine)]"
+                : "border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] text-[var(--cost-terracotta)]"
             }`}
           >
-            {feedback.type === 'ok' ? (
+            {feedback.type === "ok" ? (
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             ) : (
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -504,7 +564,7 @@ export function AdminPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         <div className="space-y-6 lg:col-span-7">
-          <section className="editorial-panel overflow-hidden">
+          <section className="ledger-section overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3.5">
               <div>
                 <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
@@ -534,7 +594,7 @@ export function AdminPage() {
                   <div
                     key={hotel.id}
                     className={`flex flex-col gap-2 px-5 py-3.5 text-xs sm:flex-row sm:items-center sm:justify-between ${
-                      isEditing ? 'bg-[var(--brand-pine-soft)]/50' : ''
+                      isEditing ? "bg-[var(--brand-pine-soft)]/50" : ""
                     }`}
                   >
                     <div className="min-w-0">
@@ -545,10 +605,17 @@ export function AdminPage() {
                         <span className="font-display text-sm font-semibold text-[var(--ink-primary)]">
                           {hotel.name}
                         </span>
-                        <span className="text-[11px] text-[var(--ink-muted)]">· {hotel.area}</span>
+                        <span className="text-[11px] text-[var(--ink-muted)]">
+                          · {hotel.area}
+                        </span>
                       </div>
                       <p className="num-tabular mt-1 text-[11px] text-[var(--ink-secondary)]">
-                        {formatRupiah(hotel.roomRateIdr)} · {hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km ({hotel.nearestTollGate}) · Rating {hotel.reviewRating.toFixed(1).replace('.', ',')} · Bintang {hotel.starClass} · Indeks C4: {calculateFacilityIndex(hotel.facilities)}
+                        {formatRupiah(hotel.roomRateIdr)} ·{" "}
+                        {hotel.tollDistanceKm.toFixed(1).replace(".", ",")} km (
+                        {hotel.nearestTollGate}) · Rating{" "}
+                        {hotel.reviewRating.toFixed(1).replace(".", ",")} ·
+                        Bintang {hotel.starClass} · Indeks C4:{" "}
+                        {calculateFacilityIndex(hotel.facilities)}
                       </p>
                     </div>
 
@@ -570,7 +637,7 @@ export function AdminPage() {
                           title={
                             canDeleteHotel
                               ? `Hapus ${hotel.code}`
-                              : 'Minimal harus tersisa 2 hotel aktif'
+                              : "Minimal harus tersisa 2 hotel aktif"
                           }
                           className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--cost-terracotta-border)] bg-[var(--surface-canvas)] px-3 py-2 font-semibold text-[var(--cost-terracotta)] hover:bg-[var(--cost-terracotta-soft)] disabled:cursor-not-allowed disabled:opacity-45"
                         >
@@ -602,14 +669,15 @@ export function AdminPage() {
             </div>
           </section>
 
-          <section className="editorial-panel p-5">
+          <section className="ledger-section p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
                   Editor Bobot Kriteria Global (Total Harus 100%)
                 </h2>
                 <p className="text-xs text-[var(--ink-secondary)]">
-                  Menjadi standar bawaan sistem saat Wisatawan memilih profil &ldquo;Standar Aktif&rdquo; atau Audit data aktif.
+                  Menjadi standar bawaan sistem saat Wisatawan memilih profil
+                  &ldquo;Standar Aktif&rdquo; atau Audit data aktif.
                 </p>
               </div>
               <button
@@ -631,7 +699,7 @@ export function AdminPage() {
                       htmlFor={`weight-${crit.code}`}
                       className="block text-xs font-semibold text-[var(--ink-primary)]"
                     >
-                      {crit.code} ({crit.attrType === 'cost' ? 'Cost' : 'Ben'})
+                      {crit.code} ({crit.attrType === "cost" ? "Cost" : "Ben"})
                     </label>
                     <div className="mt-1 flex items-center gap-1">
                       <input
@@ -644,7 +712,13 @@ export function AdminPage() {
                         onChange={(e) =>
                           setWeightsDraft((prev) => ({
                             ...prev,
-                            [crit.code]: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))),
+                            [crit.code]: Math.max(
+                              0,
+                              Math.min(
+                                100,
+                                Math.round(Number(e.target.value) || 0),
+                              ),
+                            ),
                           }))
                         }
                         className="num-tabular min-h-11 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-2 text-sm font-semibold text-[var(--ink-primary)]"
@@ -657,12 +731,12 @@ export function AdminPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-3">
                 <div className="num-tabular text-xs font-semibold">
-                  Total Bobot:{' '}
+                  Total Bobot:{" "}
                   <span
                     className={
                       weightsSum === 100
-                        ? 'text-[var(--brand-pine)]'
-                        : 'text-[var(--cost-terracotta)]'
+                        ? "text-[var(--brand-pine)]"
+                        : "text-[var(--cost-terracotta)]"
                     }
                   >
                     {weightsSum}%
@@ -680,13 +754,13 @@ export function AdminPage() {
                   className="min-h-11 inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-pine)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                  {savingWeights ? 'Menyimpan...' : 'Simpan Bobot Kriteria'}
+                  {savingWeights ? "Menyimpan..." : "Simpan Bobot Kriteria"}
                 </button>
               </div>
             </form>
           </section>
 
-          <section className="editorial-panel overflow-hidden">
+          <section className="ledger-section overflow-hidden">
             <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
               <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
                 Log Revisi Katalog &amp; Bobot
@@ -694,21 +768,29 @@ export function AdminPage() {
             </div>
             <div className="max-h-60 overflow-y-auto divide-y divide-[var(--border-hairline)] text-xs">
               {revisions.length === 0 ? (
-                <p className="px-5 py-4 text-[var(--ink-muted)]">Belum ada log revisi termuat.</p>
+                <p className="px-5 py-4 text-[var(--ink-muted)]">
+                  Belum ada log revisi termuat.
+                </p>
               ) : (
                 revisions.map((rev) => (
-                  <div key={rev.revId} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5">
+                  <div
+                    key={rev.revId}
+                    className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5"
+                  >
                     <div>
                       <span className="num-tabular font-bold text-[var(--brand-pine)]">
                         Rev #{rev.revId}
-                      </span>{' '}
+                      </span>{" "}
                       <span className="rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--ink-secondary)]">
                         {rev.action}
-                      </span>{' '}
-                      <span className="text-[var(--ink-primary)]">{rev.summary}</span>
+                      </span>{" "}
+                      <span className="text-[var(--ink-primary)]">
+                        {rev.summary}
+                      </span>
                     </div>
                     <div className="num-tabular text-[11px] text-[var(--ink-muted)]">
-                      {rev.checksum.slice(0, 10)}... · {new Date(rev.createdAt).toLocaleString('id-ID')}
+                      {rev.checksum.slice(0, 10)}... ·{" "}
+                      {new Date(rev.createdAt).toLocaleString("id-ID")}
                     </div>
                   </div>
                 ))
@@ -717,10 +799,12 @@ export function AdminPage() {
           </section>
         </div>
 
-        <section className="editorial-panel p-5 lg:col-span-5 lg:sticky lg:top-24">
+        <section className="ledger-section p-5 lg:col-span-5 lg:sticky lg:top-6">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
-              {editingHotelId !== null ? 'Edit Data Hotel' : 'Tambah Hotel Karawang Baru'}
+              {editingHotelId !== null
+                ? "Edit Data Hotel"
+                : "Tambah Hotel Karawang Baru"}
             </h2>
             {editingHotelId !== null && (
               <button
@@ -748,26 +832,26 @@ export function AdminPage() {
             </div>
           )}
 
-          <div className="mt-4 rounded-lg border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)]/55 p-3.5 text-xs">
+          <div className="monolith-pine mt-4 p-4 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[var(--brand-pine)]">
-                Pratinjau Konversi MOORA Langsung
+              <span className="font-bold uppercase tracking-wider text-[#F7ECCF]">
+                Pratinjau Konversi MOORA
               </span>
-              <span className="num-tabular font-bold text-[var(--ink-primary)]">
+              <span className="num-tabular font-bold text-[#FCFBF7]">
                 Indeks C4: {parsedPreview.facilityIdx}/100
               </span>
             </div>
-            <div className="num-tabular mt-2 grid grid-cols-5 gap-1.5 text-center">
+            <div className="num-tabular mt-2.5 grid grid-cols-5 gap-1.5 text-center">
               {(['C1', 'C2', 'C3', 'C4', 'C5'] as const).map((code, idx) => (
-                <div key={code} className="rounded border border-[var(--border-hairline)] bg-[var(--surface-paper)] py-1">
-                  <div className="text-[10px] text-[var(--ink-muted)]">{code}</div>
-                  <div className="font-bold text-[var(--ink-primary)]">{parsedPreview.matrixX[idx]}</div>
+                <div key={code} className="rounded border border-[#5E8C79] bg-[#123B2B] py-1.5">
+                  <div className="text-[10px] font-semibold text-[#D1E5DC]">{code}</div>
+                  <div className="font-display text-sm font-bold text-[#FCFBF7]">{parsedPreview.matrixX[idx]}</div>
                 </div>
               ))}
             </div>
             {parsedPreview.svgProj.isOutOfCorridor && (
-              <p className="mt-2 text-[11px] font-medium text-[var(--cost-terracotta)]">
-                Catatan peta: Koordinat berada di luar koridor peta utama Karawang (pin akan diproyeksikan ke tepi peta dengan label khusus).
+              <p className="mt-2.5 rounded border border-[#E8B84B] bg-[#123B2B] px-2.5 py-1.5 text-[11px] font-medium text-[#F7ECCF]">
+                Catatan peta: Koordinat di luar koridor utama Karawang (pin diproyeksikan ke tepi peta dengan label khusus).
               </p>
             )}
           </div>
@@ -775,7 +859,10 @@ export function AdminPage() {
           <form onSubmit={handleSaveHotel} className="mt-4 space-y-3 text-xs">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label htmlFor="hotel-name" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-name"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   Nama Hotel
                 </label>
                 <input
@@ -783,14 +870,19 @@ export function AdminPage() {
                   type="text"
                   required
                   value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, name: e.target.value }))
+                  }
                   placeholder="cth. Hotel Citra Karawang"
                   className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
               <div>
-                <label htmlFor="hotel-area" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-area"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   Kawasan / Kecamatan
                 </label>
                 <input
@@ -798,26 +890,36 @@ export function AdminPage() {
                   type="text"
                   required
                   value={form.area}
-                  onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, area: e.target.value }))
+                  }
                   className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
               <div>
-                <label htmlFor="hotel-alias" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-alias"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   Alias Artikel (Opsional)
                 </label>
                 <input
                   id="hotel-alias"
                   type="text"
                   value={form.paperAlias}
-                  onChange={(e) => setForm((f) => ({ ...f, paperAlias: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, paperAlias: e.target.value }))
+                  }
                   className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label htmlFor="hotel-address" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-address"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   Alamat Lengkap
                 </label>
                 <input
@@ -825,13 +927,18 @@ export function AdminPage() {
                   type="text"
                   required
                   value={form.address}
-                  onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, address: e.target.value }))
+                  }
                   className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
               <div>
-                <label htmlFor="hotel-rate" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-rate"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   C1 · Tarif Kamar (Rp/malam)
                 </label>
                 <input
@@ -841,19 +948,26 @@ export function AdminPage() {
                   step={1000}
                   required
                   value={form.roomRateIdr}
-                  onChange={(e) => setForm((f) => ({ ...f, roomRateIdr: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, roomRateIdr: e.target.value }))
+                  }
                   className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
               <div>
-                <label htmlFor="hotel-stars" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-stars"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   C5 · Kelas Bintang (1–5)
                 </label>
                 <select
                   id="hotel-stars"
                   value={form.starClass}
-                  onChange={(e) => setForm((f) => ({ ...f, starClass: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, starClass: e.target.value }))
+                  }
                   className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 >
                   {[1, 2, 3, 4, 5].map((s) => (
@@ -865,7 +979,10 @@ export function AdminPage() {
               </div>
 
               <div>
-                <label htmlFor="hotel-toll-km" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-toll-km"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   C2 · Jarak ke Tol (km)
                 </label>
                 <input
@@ -876,20 +993,28 @@ export function AdminPage() {
                   step={0.1}
                   required
                   value={form.tollDistanceKm}
-                  onChange={(e) => setForm((f) => ({ ...f, tollDistanceKm: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, tollDistanceKm: e.target.value }))
+                  }
                   className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
               <div>
-                <label htmlFor="hotel-gate" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-gate"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   Gerbang Tol Terdekat
                 </label>
                 <select
                   id="hotel-gate"
                   value={form.nearestTollGate}
                   onChange={(e) =>
-                    setForm((f) => ({ ...f, nearestTollGate: e.target.value as TollGateName }))
+                    setForm((f) => ({
+                      ...f,
+                      nearestTollGate: e.target.value as TollGateName,
+                    }))
                   }
                   className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 >
@@ -899,7 +1024,10 @@ export function AdminPage() {
               </div>
 
               <div>
-                <label htmlFor="hotel-rating" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-rating"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   C3 · Rating Ulasan (1,0–5,0)
                 </label>
                 <input
@@ -910,13 +1038,18 @@ export function AdminPage() {
                   step={0.1}
                   required
                   value={form.reviewRating}
-                  onChange={(e) => setForm((f) => ({ ...f, reviewRating: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, reviewRating: e.target.value }))
+                  }
                   className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
               <div>
-                <label htmlFor="hotel-observed" className="block font-semibold text-[var(--ink-secondary)]">
+                <label
+                  htmlFor="hotel-observed"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
                   Periode Observasi (YYYY-MM)
                 </label>
                 <input
@@ -924,14 +1057,20 @@ export function AdminPage() {
                   type="text"
                   pattern="\d{4}-\d{2}"
                   value={form.dataObservedAt}
-                  onChange={(e) => setForm((f) => ({ ...f, dataObservedAt: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, dataObservedAt: e.target.value }))
+                  }
                   className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
               <div>
-                <label htmlFor="hotel-lat" className="block font-semibold text-[var(--ink-secondary)]">
-                  Latitude ({KARAWANG_VALIDATION_BOUNDS.minLat} .. {KARAWANG_VALIDATION_BOUNDS.maxLat})
+                <label
+                  htmlFor="hotel-lat"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
+                  Latitude ({KARAWANG_VALIDATION_BOUNDS.minLat} ..{" "}
+                  {KARAWANG_VALIDATION_BOUNDS.maxLat})
                 </label>
                 <input
                   id="hotel-lat"
@@ -939,14 +1078,20 @@ export function AdminPage() {
                   step="0.0001"
                   required
                   value={form.latitude}
-                  onChange={(e) => setForm((f) => ({ ...f, latitude: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, latitude: e.target.value }))
+                  }
                   className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
               <div>
-                <label htmlFor="hotel-lng" className="block font-semibold text-[var(--ink-secondary)]">
-                  Longitude ({KARAWANG_VALIDATION_BOUNDS.minLng} .. {KARAWANG_VALIDATION_BOUNDS.maxLng})
+                <label
+                  htmlFor="hotel-lng"
+                  className="block font-semibold text-[var(--ink-secondary)]"
+                >
+                  Longitude ({KARAWANG_VALIDATION_BOUNDS.minLng} ..{" "}
+                  {KARAWANG_VALIDATION_BOUNDS.maxLng})
                 </label>
                 <input
                   id="hotel-lng"
@@ -954,7 +1099,9 @@ export function AdminPage() {
                   step="0.0001"
                   required
                   value={form.longitude}
-                  onChange={(e) => setForm((f) => ({ ...f, longitude: e.target.value }))}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, longitude: e.target.value }))
+                  }
                   className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
@@ -962,7 +1109,9 @@ export function AdminPage() {
 
             {coordsChangedWhileEditing && (
               <div className="rounded-lg border border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] p-3 text-xs text-[var(--accent-amber-ink)]">
-                Koordinat berubah. Pastikan <strong>Jarak ke Tol (km)</strong> dan <strong>Gerbang Tol Terdekat</strong> sudah sesuai rute jalan raya terbaru.
+                Koordinat berubah. Pastikan <strong>Jarak ke Tol (km)</strong>{" "}
+                dan <strong>Gerbang Tol Terdekat</strong> sudah sesuai rute
+                jalan raya terbaru.
               </div>
             )}
 
@@ -978,8 +1127,8 @@ export function AdminPage() {
                       key={item.key}
                       className={`min-h-11 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
                         checked
-                          ? 'border-[var(--brand-pine)] bg-[var(--brand-pine-soft)] font-semibold text-[var(--ink-primary)]'
-                          : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]'
+                          ? "border-[var(--brand-pine)] bg-[var(--brand-pine-soft)] font-semibold text-[var(--ink-primary)]"
+                          : "border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]"
                       }`}
                     >
                       <span className="flex items-center gap-2">
@@ -1007,10 +1156,10 @@ export function AdminPage() {
             >
               <Save className="h-4 w-4" aria-hidden="true" />
               {savingHotel
-                ? 'Menyimpan...'
+                ? "Menyimpan..."
                 : editingHotelId !== null
-                  ? 'Perbarui Data Hotel'
-                  : 'Tambahkan Hotel ke Katalog'}
+                  ? "Perbarui Data Hotel"
+                  : "Tambahkan Hotel ke Katalog"}
             </button>
           </form>
         </section>

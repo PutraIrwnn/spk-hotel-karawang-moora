@@ -17,7 +17,7 @@ function renderDeltaBadge(delta: number | null) {
   if (delta === null || delta === 0) {
     return (
       <span
-        className="num-tabular inline-flex items-center gap-0.5 rounded border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]"
+        className="num-tabular inline-flex items-center gap-0.5 rounded border border-[var(--border-hairline)] bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-secondary)]"
         title="Peringkat sama dengan bobot standar aktif"
       >
         <Minus className="h-3 w-3" aria-hidden="true" />
@@ -28,7 +28,7 @@ function renderDeltaBadge(delta: number | null) {
   if (delta > 0) {
     return (
       <span
-        className="num-tabular inline-flex items-center gap-0.5 rounded border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-pine)]"
+        className="num-tabular inline-flex items-center gap-0.5 rounded border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-pine)]"
         title={`Naik ${delta} peringkat dibanding bobot standar aktif`}
       >
         <ArrowUp className="h-3 w-3" aria-hidden="true" />
@@ -38,7 +38,7 @@ function renderDeltaBadge(delta: number | null) {
   }
   return (
     <span
-      className="num-tabular inline-flex items-center gap-0.5 rounded border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--cost-terracotta)]"
+      className="num-tabular inline-flex items-center gap-0.5 rounded border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--cost-terracotta)]"
       title={`Turun ${Math.abs(delta)} peringkat dibanding bobot standar aktif`}
     >
       <ArrowDown className="h-3 w-3" aria-hidden="true" />
@@ -70,7 +70,7 @@ export function HotelRankList({
 
   if (results.length === 0) {
     return (
-      <section className="editorial-panel p-8 text-center">
+      <section className="ledger-section p-8 text-center">
         <p className="font-display text-lg font-semibold text-[var(--ink-primary)]">
           Tidak Ada Hotel yang Memenuhi Semua Filter
         </p>
@@ -87,7 +87,7 @@ export function HotelRankList({
               minStars: 0,
             })
           }
-          className="min-h-11 mt-4 inline-flex items-center rounded-lg bg-[var(--brand-pine)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
+          className="min-h-11 mt-4 inline-flex items-center rounded-md bg-[var(--brand-pine)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
         >
           Hapus Semua Filter
         </button>
@@ -101,63 +101,71 @@ export function HotelRankList({
   );
 
   return (
-    <section className="space-y-3.5" aria-label="Daftar peringkat rekomendasi hotel">
-      {results.map((item) => {
-        const isTop1 = item.rank === 1;
-        const isSelected = selectedCode === item.hotel.code;
-        const isExpanded = Boolean(expandedCodes[item.hotel.code]);
-        const facilitySet = new Set(item.hotel.facilities);
-        const benefitPct = Math.min(100, Math.round((item.benefitSum / maxComponentSum) * 100));
-        const costPct = Math.min(100, Math.round((item.costSum / maxComponentSum) * 100));
+    <section className="ledger-section overflow-hidden" aria-label="Daftar peringkat rekomendasi hotel">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/55 px-5 py-3">
+        <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
+          Buku Besar Peringkat Hotel (Metode MOORA)
+        </h2>
+        <span className="num-tabular text-xs font-semibold text-[var(--ink-secondary)]">
+          {results.length} Hotel Ditampilkan
+        </span>
+      </div>
 
-        return (
-          <article
-            key={item.hotel.code}
-            className={`editorial-panel overflow-hidden transition-colors ${
-              isSelected
-                ? 'border-[var(--brand-pine)] ring-1 ring-[var(--brand-pine)]/40'
-                : isTop1
-                  ? 'border-[var(--brand-pine-border)]'
-                  : 'hover:border-[var(--border-strong)]'
-            } ${isTop1 ? 'bg-[var(--brand-pine-soft)]/35' : ''}`}
-          >
-            <div className={isTop1 ? 'p-5 sm:p-6' : 'p-4 sm:p-5'}>
+      <div className="divide-y divide-[var(--border-hairline)]">
+        {results.map((item) => {
+          const isTop1 = item.rank === 1;
+          const isSelected = selectedCode === item.hotel.code;
+          const isExpanded = Boolean(expandedCodes[item.hotel.code]);
+          const facilitySet = new Set(item.hotel.facilities);
+          const benefitPct = Math.min(100, Math.round((item.benefitSum / maxComponentSum) * 100));
+          const costPct = Math.min(100, Math.round((item.costSum / maxComponentSum) * 100));
+          const rankLabel = String(item.rank).padStart(2, '0');
+
+          return (
+            <article
+              key={item.hotel.code}
+              className={`p-4 transition-colors sm:p-5 ${
+                isSelected
+                  ? 'bg-[var(--brand-pine-soft)]/50'
+                  : isTop1
+                    ? 'bg-[var(--surface-canvas)]/60'
+                    : 'hover:bg-[var(--surface-canvas)]/45'
+              }`}
+            >
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <button
                   type="button"
                   onClick={() => onSelectHotel(item.hotel.code)}
-                  className="min-h-11 flex flex-1 items-start gap-3.5 rounded-lg text-left"
+                  className="min-h-11 flex flex-1 items-start gap-4 rounded-md text-left"
                 >
-                  <div
-                    className={`num-tabular flex shrink-0 flex-col items-center justify-center rounded-lg border text-center ${
+                  <span
+                    className={`num-tabular font-display w-9 shrink-0 pt-0.5 text-2xl font-bold leading-none ${
                       isTop1
-                        ? 'h-12 w-12 border-[var(--brand-pine)] bg-[var(--brand-pine)] text-white'
+                        ? 'text-[var(--brand-pine)]'
                         : item.rank <= 3
-                          ? 'h-11 w-11 border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)] text-[var(--brand-pine)]'
-                          : 'h-11 w-11 border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]'
+                          ? 'text-[var(--ink-primary)]'
+                          : 'text-[var(--ink-muted)]'
                     }`}
                   >
-                    <span className="text-[10px] font-medium uppercase leading-none opacity-85">
-                      Rank
-                    </span>
-                    <span className="text-base font-bold leading-tight">#{item.rank}</span>
-                  </div>
+                    {rankLabel}
+                  </span>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="num-tabular rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--ink-primary)]">
                         {item.hotel.code}
                       </span>
-                      <h3
-                        className={`font-display font-semibold leading-snug text-[var(--ink-primary)] ${
-                          isTop1 ? 'text-xl' : 'text-lg'
-                        }`}
-                      >
+                      <h3 className="font-display text-lg font-semibold leading-snug text-[var(--ink-primary)]">
                         {item.hotel.name}
                       </h3>
                       {isTop1 && (
                         <span className="rounded bg-[var(--brand-pine)] px-2 py-0.5 text-[11px] font-semibold text-white">
-                          Rekomendasi Utama
+                          Peringkat Utama
+                        </span>
+                      )}
+                      {isSelected && (
+                        <span className="rounded border border-[var(--brand-pine-border)] bg-[var(--surface-paper)] px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-pine)]">
+                          Terpilih di Peta
                         </span>
                       )}
                       {item.isTie && (
@@ -186,10 +194,10 @@ export function HotelRankList({
                 <div className="flex shrink-0 items-center justify-between gap-4 border-t border-[var(--border-hairline)] pt-2.5 sm:flex-col sm:items-end sm:justify-start sm:border-t-0 sm:pt-0">
                   <div className="text-left sm:text-right">
                     <div className="text-[11px] font-medium text-[var(--ink-muted)]">
-                      Skor MOORA (Y<sub>i</sub>)
+                      Nilai Y<sub>i</sub>
                     </div>
                     <div
-                      className={`num-tabular font-display font-bold ${isTop1 ? 'text-2xl' : 'text-xl'} ${
+                      className={`num-tabular font-display text-xl font-bold ${
                         item.yi < 0 ? 'text-[var(--cost-terracotta)]' : 'text-[var(--brand-pine)]'
                       }`}
                     >
@@ -206,55 +214,47 @@ export function HotelRankList({
                 </div>
               </div>
 
-              {/* Benefit (+) vs Cost (-) balance strip anchoring the MOORA score geometrically */}
-              <div className="mt-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)]/90 px-3 py-2 text-[11px]">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-24 shrink-0 font-semibold text-[var(--brand-pine)]">
-                      Benefit (+):
-                    </span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-sm bg-[var(--surface-inset)]">
-                      <div
-                        className="h-full bg-[var(--brand-pine)]"
-                        style={{ width: `${benefitPct}%` }}
-                      />
-                    </div>
-                    <span className="num-tabular w-14 text-right font-bold text-[var(--brand-pine)]">
-                      +{formatDecimal4(item.benefitSum)}
-                    </span>
+              {/* Inline Benefit (+) vs Cost (-) comparison bars without extra boxed chrome */}
+              <div className="mt-3 grid grid-cols-1 gap-2 border-t border-dashed border-[var(--border-hairline)] pt-2.5 text-[11px] sm:grid-cols-2 sm:pl-13">
+                <div className="flex items-center gap-2">
+                  <span className="w-20 shrink-0 font-semibold text-[var(--brand-pine)]">
+                    Benefit (+):
+                  </span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-xs bg-[var(--surface-inset)]">
+                    <div
+                      className="h-full bg-[var(--brand-pine)]"
+                      style={{ width: `${benefitPct}%` }}
+                    />
                   </div>
+                  <span className="num-tabular w-14 text-right font-bold text-[var(--brand-pine)]">
+                    +{formatDecimal4(item.benefitSum)}
+                  </span>
+                </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className="w-24 shrink-0 font-semibold text-[var(--cost-terracotta)]">
-                      Cost (-):
-                    </span>
-                    <div className="h-2 flex-1 overflow-hidden rounded-sm bg-[var(--surface-inset)]">
-                      <div
-                        className="h-full bg-[var(--cost-terracotta)]"
-                        style={{ width: `${costPct}%` }}
-                      />
-                    </div>
-                    <span className="num-tabular w-14 text-right font-bold text-[var(--cost-terracotta)]">
-                      -{formatDecimal4(item.costSum)}
-                    </span>
+                <div className="flex items-center gap-2">
+                  <span className="w-20 shrink-0 font-semibold text-[var(--cost-terracotta)]">
+                    Cost (-):
+                  </span>
+                  <div className="h-2 flex-1 overflow-hidden rounded-xs bg-[var(--surface-inset)]">
+                    <div
+                      className="h-full bg-[var(--cost-terracotta)]"
+                      style={{ width: `${costPct}%` }}
+                    />
                   </div>
+                  <span className="num-tabular w-14 text-right font-bold text-[var(--cost-terracotta)]">
+                    -{formatDecimal4(item.costSum)}
+                  </span>
                 </div>
               </div>
 
-              {isTop1 && (
-                <p className="mt-2.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                  <strong>Sorotan #1:</strong> Memperoleh nilai Benefit tertinggi relatif terhadap Cost pada bobot aktif saat ini, dengan akses {item.hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km ke {item.hotel.nearestTollGate} dan indeks fasilitas {item.facilityIndex}/100.
-                </p>
-              )}
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)]/80 pt-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
-                  <span className="num-tabular rounded border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2 py-0.5 font-medium text-[var(--ink-secondary)]">
-                    Indeks Fasilitas: {item.facilityIndex}/100
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:pl-13">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-muted)]">
+                  <span className="num-tabular font-semibold text-[var(--ink-secondary)]">
+                    Indeks C4: {item.facilityIndex}/100
                   </span>
                   <span>·</span>
                   <span className="num-tabular">
-                    Matriks X: [{item.matrixX.join(', ')}]
+                    Skala X: [{item.matrixX.join(', ')}]
                   </span>
                 </div>
 
@@ -262,9 +262,9 @@ export function HotelRankList({
                   type="button"
                   onClick={() => toggleExpanded(item.hotel.code)}
                   aria-expanded={isExpanded}
-                  className="min-h-11 inline-flex items-center gap-1 rounded-lg px-2.5 py-2 font-semibold text-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]/60 hover:text-[var(--brand-pine-hover)]"
+                  className="min-h-11 inline-flex items-center gap-1 rounded-md px-2.5 py-2 font-semibold text-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]/70"
                 >
-                  <span>{isExpanded ? 'Tutup Rincian Skor' : 'Rincian Skor & Fasilitas'}</span>
+                  <span>{isExpanded ? 'Tutup Rincian' : 'Rincian Skor & Fasilitas'}</span>
                   <ChevronDown
                     className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
                     aria-hidden="true"
@@ -273,8 +273,8 @@ export function HotelRankList({
               </div>
 
               <div className="accordion-content" data-open={isExpanded}>
-                <div className="accordion-inner">
-                  <div className="mt-3 space-y-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3.5 text-xs">
+                <div className="accordion-inner sm:pl-13">
+                  <div className="mt-2 space-y-3 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[var(--ink-secondary)]">
                       <span>
                         <strong>Alamat:</strong> {item.hotel.address}
@@ -367,7 +367,7 @@ export function HotelRankList({
                         href={`https://www.google.com/maps/search/?api=1&query=${item.hotel.latitude},${item.hotel.longitude}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-11 inline-flex items-center gap-1 rounded-lg px-2.5 py-2 font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
+                        className="min-h-11 inline-flex items-center gap-1 rounded-md px-2.5 py-2 font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
                       >
                         Buka di Google Maps
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -375,7 +375,7 @@ export function HotelRankList({
                       <button
                         type="button"
                         onClick={() => navigate('/audit')}
-                        className="min-h-11 rounded-lg border border-[var(--brand-pine-border)] bg-[var(--surface-paper)] px-3 py-2 font-semibold text-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]"
+                        className="min-h-11 rounded-md border border-[var(--brand-pine-border)] bg-[var(--surface-paper)] px-3 py-2 font-semibold text-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]"
                       >
                         Buka Matriks Lengkap di Audit MOORA
                       </button>
@@ -383,10 +383,10 @@ export function HotelRankList({
                   </div>
                 </div>
               </div>
-            </div>
-          </article>
-        );
-      })}
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 }

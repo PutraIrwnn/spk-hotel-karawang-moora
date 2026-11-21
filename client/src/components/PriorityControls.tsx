@@ -50,21 +50,22 @@ export function PriorityControls() {
   const isAllZero = travelerEvaluation?.isAllZero ?? false;
 
   return (
-    <aside className="space-y-5" aria-label="Panel preferensi dan filter wisatawan">
-      <section className="editorial-panel p-5">
-        <div className="flex items-start justify-between gap-3">
+    <aside className="space-y-6" aria-label="Panel preferensi dan filter wisatawan">
+      {/* Swiss Equalizer Ledger: unboxed divide-y rows */}
+      <section className="ledger-section p-5">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
           <div>
             <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
-              Prioritas Kriteria Anda
+              Bobot Prioritas Kriteria
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-              Geser bobot prioritas sesuai kebutuhan perjalanan; total persentase dinormalisasi ke 100%.
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              Atur prioritas tiap kriteria; sistem otomatis menormalisasi total menjadi tepat 100%.
             </p>
           </div>
           <button
             type="button"
             onClick={resetTravelerSession}
-            className="min-h-11 inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-pine)] hover:bg-[var(--surface-paper)]"
+            className="min-h-11 inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
             title="Kembalikan slider dan filter ke standar aktif"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -72,11 +73,11 @@ export function PriorityControls() {
           </button>
         </div>
 
-        <div className="mt-4">
-          <div className="mb-2 flex items-center justify-between text-xs font-medium text-[var(--ink-muted)]">
+        <div className="pt-4">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
             <span>Preset Profil Perjalanan</span>
             {traveler.activePresetId === 'kustom' && (
-              <span className="rounded bg-[var(--accent-amber-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-amber-ink)]">
+              <span className="rounded bg-[var(--accent-amber-soft)] px-2 py-0.5 font-bold normal-case tracking-normal text-[var(--accent-amber-ink)]">
                 Profil Kustom
               </span>
             )}
@@ -89,19 +90,23 @@ export function PriorityControls() {
                   key={preset.id}
                   type="button"
                   onClick={() => applyPreset(preset.id)}
-                  className={`min-h-11 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+                  className={`min-h-11 rounded-md border px-3 py-2.5 text-left transition-colors ${
                     isActive
-                      ? 'border-[var(--brand-pine)] bg-[var(--brand-pine-soft)] text-[var(--ink-primary)]'
-                      : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:border-[var(--brand-pine)] hover:bg-[var(--surface-paper)]'
+                      ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-[var(--surface-paper)]'
+                      : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--ink-primary)] hover:bg-[var(--surface-muted)]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--ink-primary)]">
+                    <span className="text-xs font-bold">
                       {preset.name}
                     </span>
-                    {isActive && <Check className="h-3.5 w-3.5 text-[var(--brand-pine)]" aria-hidden="true" />}
+                    {isActive && <Check className="h-3.5 w-3.5 text-[#F7ECCF]" aria-hidden="true" />}
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-[var(--ink-muted)]">
+                  <p
+                    className={`mt-0.5 line-clamp-2 text-[11px] leading-snug ${
+                      isActive ? 'text-[#E4F1EB]' : 'text-[var(--ink-muted)]'
+                    }`}
+                  >
                     {preset.description}
                   </p>
                 </button>
@@ -113,7 +118,7 @@ export function PriorityControls() {
         {isAllZero && (
           <div
             role="status"
-            className="mt-4 flex items-start gap-2.5 rounded-lg border border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] px-3.5 py-2.5 text-xs text-[var(--accent-amber-ink)]"
+            className="mt-4 flex items-start gap-2.5 rounded-md border border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] px-3.5 py-2.5 text-xs text-[var(--accent-amber-ink)]"
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <p>
@@ -123,7 +128,7 @@ export function PriorityControls() {
           </div>
         )}
 
-        <div className="mt-5 space-y-3">
+        <div className="mt-4 divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
           {CRITERIA_DEFINITIONS.map((criterion, idx) => {
             const sliderIdx = idx as 0 | 1 | 2 | 3 | 4;
             const rawVal = traveler.rawPriorities[sliderIdx];
@@ -131,14 +136,15 @@ export function PriorityControls() {
             const isCost = criterion.attrType === 'cost';
 
             return (
-              <div key={criterion.code} className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)]/80 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
+              <div key={criterion.code} className="py-3.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <label
                       htmlFor={`priority-slider-${criterion.code}`}
-                      className="text-xs font-semibold text-[var(--ink-primary)]"
+                      className="text-xs font-bold text-[var(--ink-primary)]"
                     >
-                      {criterion.code} · {criterion.travelerLabel}
+                      <span className="num-tabular text-[var(--ink-muted)] mr-1">{criterion.code}</span>
+                      {criterion.travelerLabel}
                     </label>
                     <span
                       className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
@@ -147,12 +153,16 @@ export function PriorityControls() {
                           : 'bg-[var(--brand-pine-soft)] text-[var(--brand-pine)]'
                       }`}
                     >
-                      {isCost ? 'Cost' : 'Benefit'}
+                      {isCost ? 'Cost -' : 'Benefit +'}
                     </span>
                   </div>
-                  <div className="num-tabular flex items-center gap-2 text-xs">
-                    <span className="text-[var(--ink-muted)]">Skor {rawVal}</span>
-                    <span className="rounded border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-2 py-0.5 font-bold text-[var(--brand-pine)]">
+                  <div className="num-tabular flex items-baseline gap-2">
+                    <span className="text-[11px] text-[var(--ink-muted)]">Skor {rawVal}</span>
+                    <span
+                      className={`font-display text-lg font-bold leading-none ${
+                        isCost ? 'text-[var(--cost-terracotta)]' : 'text-[var(--brand-pine)]'
+                      }`}
+                    >
                       {effectivePct}%
                     </span>
                   </div>
@@ -166,7 +176,7 @@ export function PriorityControls() {
                   step={1}
                   value={rawVal}
                   onChange={(e) => setPriorityAt(sliderIdx, Number(e.target.value))}
-                  className="pine-slider mt-3 h-2 w-full appearance-none rounded-lg bg-[var(--surface-inset)]"
+                  className="pine-slider mt-2.5 h-2 w-full appearance-none rounded-sm bg-[var(--surface-inset)]"
                 />
               </div>
             );
@@ -174,8 +184,8 @@ export function PriorityControls() {
         </div>
       </section>
 
-      <section className="editorial-panel p-5">
-        <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
+      <section className="ledger-section p-5">
+        <h2 className="border-b border-[var(--border-hairline)] pb-3 font-display text-lg font-semibold text-[var(--ink-primary)]">
           Filter Ketat Kebutuhan
         </h2>
 
@@ -197,7 +207,7 @@ export function PriorityControls() {
                   maxRateIdr: v === '' ? null : Number(v),
                 }));
               }}
-              className="min-h-11 mt-1.5 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+              className="min-h-11 mt-1.5 w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
             >
               {RATE_OPTIONS.map((opt) => (
                 <option key={opt.label} value={opt.value === null ? '' : String(opt.value)}>
@@ -229,7 +239,7 @@ export function PriorityControls() {
                     tollGate: e.target.value as TollGateName | 'ALL',
                   }))
                 }
-                className="min-h-11 mt-1.5 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                className="min-h-11 mt-1.5 w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
               >
                 <option value="ALL">Semua Gerbang Tol</option>
                 <option value="GT Karawang Barat">GT Karawang Barat (KM 47)</option>
@@ -253,7 +263,7 @@ export function PriorityControls() {
                     minStars: Number(e.target.value),
                   }))
                 }
-                className="min-h-11 mt-1.5 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                className="min-h-11 mt-1.5 w-full rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
               >
                 {STAR_OPTIONS.map((opt) => (
                   <option key={opt.label} value={opt.value}>
@@ -274,10 +284,10 @@ export function PriorityControls() {
                 return (
                   <label
                     key={item.key}
-                    className={`min-h-11 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                    className={`min-h-11 flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs transition-colors ${
                       checked
                         ? 'border-[var(--brand-pine)] bg-[var(--brand-pine-soft)] font-semibold text-[var(--ink-primary)]'
-                        : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-paper)]'
+                        : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]'
                     }`}
                   >
                     <span className="flex items-center gap-2">
@@ -303,7 +313,7 @@ export function PriorityControls() {
               Lingkup Normalisasi Vektor MOORA
             </span>
             <div className="mt-2 space-y-2">
-              <label className="min-h-11 flex items-start gap-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] p-3 text-xs">
+              <label className="min-h-11 flex items-start gap-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] p-3 text-xs">
                 <input
                   type="radio"
                   name="moora-scope"
@@ -322,7 +332,7 @@ export function PriorityControls() {
                 </span>
               </label>
 
-              <label className="min-h-11 flex items-start gap-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] p-3 text-xs">
+              <label className="min-h-11 flex items-start gap-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] p-3 text-xs">
                 <input
                   type="radio"
                   name="moora-scope"

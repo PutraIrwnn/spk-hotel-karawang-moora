@@ -37,7 +37,7 @@ export function DivergingYiChart({
   const valueToX = (val: number) => plotLeft + ((val - domainMin) / domainSpan) * plotWidth;
 
   return (
-    <section className="editorial-panel print-avoid-break overflow-hidden">
+    <section className="ledger-section print-avoid-break overflow-hidden">
       <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/60 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">

@@ -106,18 +106,21 @@ export function AuditPage() {
         </div>
       </div>
 
-      <section className="no-print editorial-panel p-5 sm:p-6">
+      <section className="no-print border-t-2 border-[var(--ink-primary)] pt-5">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <h1 className="section-title text-[var(--ink-primary)]">
-              Inspeksi Lengkap Matriks MOORA (X, R, V, dan Y<sub>i</sub>)
+            <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--ink-secondary)]">
+              Audit Matematis Metode MOORA
+            </p>
+            <h1 className="hero-title mt-1.5 text-[var(--ink-primary)]">
+              Inspeksi Lengkap Matriks X, R, V, dan Y<sub>i</sub>
             </h1>
-            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--ink-secondary)]">
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
               Verifikasi setiap tahapan normalisasi vektor, pembobotan kriteria Cost/Benefit, pembagi akar kuadrat, hingga ekspor CSV yang aman dari formula injection dan siap cetak A4 lanskap.
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3.5 sm:min-w-[340px]">
+          <div className="flex flex-col gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] p-4 sm:min-w-[340px]">
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor="audit-csv-section" className="text-[11px] font-semibold text-[var(--ink-secondary)]">
                 Bagian CSV:
@@ -126,7 +129,7 @@ export function AuditPage() {
                 id="audit-csv-section"
                 value={csvSection}
                 onChange={(e) => setCsvSection(e.target.value as CsvSectionOption)}
-                className="min-h-11 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-paper)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
+                className="min-h-11 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
               >
                 <option value="all">Semua Bagian (Lengkap)</option>
                 <option value="ranking">Peringkat &amp; Skor Yi</option>
@@ -144,7 +147,7 @@ export function AuditPage() {
                 id="audit-csv-delimiter"
                 value={delimiter}
                 onChange={(e) => setDelimiter(e.target.value as 'comma' | 'semicolon')}
-                className="min-h-11 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-paper)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
+                className="min-h-11 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
               >
                 <option value="comma">Koma ( , ) · Standar Internasional</option>
                 <option value="semicolon">Titik Koma ( ; ) · Excel Indonesia</option>
@@ -155,7 +158,7 @@ export function AuditPage() {
               <a
                 href={csvUrl}
                 download
-                className="min-h-11 inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-pine)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
+                className="min-h-11 inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-[var(--brand-pine)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Unduh CSV Audit
@@ -163,7 +166,7 @@ export function AuditPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-muted)]"
+                className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-muted)]"
               >
                 <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                 Cetak A4 Lanskap
@@ -173,7 +176,7 @@ export function AuditPage() {
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-4">
-          <span className="mr-1 text-xs font-semibold text-[var(--ink-muted)]">Sumber Audit:</span>
+          <span className="mr-1 text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">Sumber Audit:</span>
           {(
             [
               {
@@ -196,10 +199,10 @@ export function AuditPage() {
                 key={opt.key}
                 type="button"
                 onClick={() => setSource(opt.key)}
-                className={`min-h-11 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                className={`min-h-11 rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
-                    ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-white'
-                    : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]'
+                    ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--surface-paper)]'
+                    : 'border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 {opt.label}
@@ -269,38 +272,44 @@ export function AuditPage() {
         </div>
       </section>
 
-      <section className="editorial-panel print-avoid-break p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
-            Komposisi Kriteria &amp; Bobot Aktif Audit ({sourceTitle})
+      {/* Deep Pine Focal Monolith summarizing weights and vector divisors */}
+      <section className="monolith-pine print-avoid-break p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <h2 className="font-display text-base font-semibold text-[#FCFBF7]">
+            Ringkasan Bobot &amp; Pembagi Vektor Normalisasi ({sourceTitle})
           </h2>
-          <span className="text-[11px] text-[var(--ink-muted)]">{auditData.precisionNote}</span>
+          <span className="text-[11px] text-[#E4F1EB]">{auditData.precisionNote}</span>
         </div>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-          {auditData.criteria.map((c) => {
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {auditData.criteria.map((c, idx) => {
             const isCost = c.attrType === 'cost';
             return (
               <div
                 key={c.code}
-                className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-2.5 text-xs"
+                className="rounded-md border border-[#5E8C79] bg-[#123B2B] p-3 text-xs"
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="font-bold text-[var(--ink-primary)]">{c.code}</span>
+                  <span className="font-bold text-[#F7ECCF]">{c.code}</span>
                   <span
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                       isCost
-                        ? 'bg-[var(--cost-terracotta-soft)] text-[var(--cost-terracotta)]'
-                        : 'bg-[var(--brand-pine-soft)] text-[var(--brand-pine)]'
+                        ? 'bg-[#8C2D14] text-[#FCFBF7]'
+                        : 'bg-[#E4F1EB] text-[#184D39]'
                     }`}
                   >
                     {c.attrType}
                   </span>
                 </div>
-                <div className="mt-1 line-clamp-1 text-[11px] text-[var(--ink-secondary)]">
+                <div className="mt-1 line-clamp-1 text-[11px] text-[#E4F1EB]">
                   {c.name}
                 </div>
-                <div className="num-tabular mt-1 font-display text-base font-bold text-[var(--ink-primary)]">
-                  {c.weightPct}%
+                <div className="num-tabular mt-1.5 flex items-baseline justify-between gap-2 border-t border-[#5E8C79]/50 pt-1.5">
+                  <span className="font-display text-lg font-bold text-[#FCFBF7]">
+                    {c.weightPct}%
+                  </span>
+                  <span className="text-[11px] text-[#D1E5DC]" title="Pembagi vektor akar kuadrat">
+                    &radic;&Sigma;: {formatDecimal4(auditData.divisors[idx] ?? 0)}
+                  </span>
                 </div>
               </div>
             );
@@ -308,7 +317,7 @@ export function AuditPage() {
         </div>
       </section>
 
-      <section className="editorial-panel print-avoid-break overflow-hidden">
+      <section className="ledger-section print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
             1. Matriks Keputusan (X) &amp; Pembagi Vektor (&radic;&Sigma;x<sub>ij</sub>&sup2;)
@@ -366,7 +375,7 @@ export function AuditPage() {
         </div>
       </section>
 
-      <section className="editorial-panel print-avoid-break overflow-hidden">
+      <section className="ledger-section print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
             2. Matriks Normalisasi Vektor (R)
@@ -409,7 +418,7 @@ export function AuditPage() {
         </div>
       </section>
 
-      <section className="editorial-panel print-avoid-break overflow-hidden">
+      <section className="ledger-section print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
             3. Matriks Ternormalisasi Terbobot (V = w<sub>j</sub> &times; r<sub>ij</sub>)
@@ -459,7 +468,7 @@ export function AuditPage() {
         </div>
       </section>
 
-      <section className="editorial-panel print-avoid-break overflow-hidden">
+      <section className="ledger-section print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--brand-pine-soft)]/55 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
             4. Nilai Optimasi (Y<sub>i</sub>) &amp; Peringkat Akhir

@@ -78,7 +78,7 @@ export function KarawangCorridorMap({
   );
 
   return (
-    <section className="editorial-panel overflow-hidden" aria-label="Peta skematik koridor hotel Karawang">
+    <section className="ledger-section overflow-hidden" aria-label="Peta skematik koridor hotel Karawang">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/60 px-4 py-3">
         <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">
           Peta Koridor Tol Jakarta–Cikampek &amp; Sebaran Hotel

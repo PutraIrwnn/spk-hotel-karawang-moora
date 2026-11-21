@@ -1,15 +1,16 @@
-import type { ReactNode } from "react";
-import { useAppState, type AppRoute } from "../context/AppStateContext.tsx";
+import type { ReactNode } from 'react';
+import { useAppState, type AppRoute } from '../context/AppStateContext.tsx';
 
 interface NavTab {
   path: AppRoute;
+  code: string;
   label: string;
 }
 
 const NAV_TABS: readonly NavTab[] = [
-  { path: "/", label: "Wisatawan" },
-  { path: "/audit", label: "Audit MOORA" },
-  { path: "/admin", label: "Admin" },
+  { path: '/', code: '01', label: 'Wisatawan' },
+  { path: '/audit', code: '02', label: 'Audit MOORA' },
+  { path: '/admin', code: '03', label: 'Admin' },
 ];
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -20,87 +21,77 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="no-print sticky top-0 z-30 border-b border-[var(--border-hairline)] bg-[var(--surface-canvas)]/95 backdrop-blur-sm">
+      <header className="no-print border-b-2 border-[var(--ink-primary)] bg-[var(--surface-canvas)]">
+        {/* Top Metadata Ledger Line */}
+        <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/60">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-[11px] font-semibold tracking-wider text-[var(--ink-secondary)] uppercase sm:px-6 lg:px-8">
+            <span>Kabupaten Karawang · Studi Kelompok 4 SI24A · Metode MOORA</span>
+            {bootstrap && (
+              <span className="num-tabular text-[var(--ink-primary)]">
+                {hotelCount} Alternatif Aktif
+                {revId !== null ? ` · Revisi #${revId}` : ''}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Main Publication Masthead */}
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => navigate("/")}
-                className="min-h-11 rounded-lg px-1 text-left"
-              >
-                <span className="flex flex-wrap items-baseline gap-2">
-                  <span className="font-display text-lg font-semibold leading-tight tracking-tight text-[var(--ink-primary)] sm:text-xl">
-                    SPK Hotel Karawang
-                  </span>
-                  <span className="num-tabular rounded bg-[var(--surface-muted)] px-1.5 py-0.5 text-[11px] font-bold tracking-wide text-[var(--ink-secondary)]">
-                    SI24A · MOORA
-                  </span>
-                </span>
-                <span className="block text-xs font-medium text-[var(--ink-muted)]">
-                  Sistem Pendukung Keputusan Pemilihan Hotel
-                </span>
-              </button>
+          <div className="flex flex-col gap-3 py-4 md:flex-row md:items-end md:justify-between">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="min-h-11 rounded-md px-0.5 text-left"
+            >
+              <span className="block font-display text-2xl font-bold leading-none tracking-tight text-[var(--ink-primary)] sm:text-[1.75rem]">
+                SPK Hotel Karawang
+              </span>
+              <span className="mt-1 block text-xs font-medium text-[var(--ink-secondary)]">
+                Sistem Pendukung Keputusan &amp; Audit Matriks Normalisasi Vektor
+              </span>
+            </button>
 
-              {bootstrap && (
-                <div className="flex items-center md:hidden">
-                  <span className="num-tabular rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-secondary)]">
-                    {hotelCount} Hotel
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <nav
-                aria-label="Navigasi utama"
-                className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-paper)] p-1"
-              >
-                {NAV_TABS.map((tab) => {
-                  const active = route === tab.path;
-                  return (
-                    <button
-                      key={tab.path}
-                      type="button"
-                      onClick={() => navigate(tab.path)}
-                      aria-current={active ? "page" : undefined}
-                      className={`min-h-11 flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
-                        active
-                          ? "bg-[var(--brand-pine)] text-white"
-                          : "text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
+            <nav
+              aria-label="Navigasi utama"
+              className="flex flex-wrap items-center gap-2"
+            >
+              {NAV_TABS.map((tab) => {
+                const active = route === tab.path;
+                return (
+                  <button
+                    key={tab.path}
+                    type="button"
+                    onClick={() => navigate(tab.path)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`min-h-11 inline-flex items-center gap-2 rounded-md border px-3.5 py-2 text-sm font-semibold transition-colors ${
+                      active
+                        ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--surface-paper)]'
+                        : 'border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-primary)] hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]'
+                    }`}
+                  >
+                    <span
+                      className={`num-tabular text-xs font-bold ${
+                        active ? 'text-[#E8B84B]' : 'text-[var(--ink-muted)]'
                       }`}
                     >
-                      <span>{tab.label}</span>
-                      {tab.path === "/admin" && adminSession.authenticated && (
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${
-                            active
-                              ? "bg-white/20 text-white"
-                              : "bg-[var(--brand-pine-soft)] text-[var(--brand-pine)]"
-                          }`}
-                        >
-                          Aktif
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </nav>
-
-              {bootstrap && (
-                <div className="hidden items-center text-xs text-[var(--ink-secondary)] md:flex">
-                  <span className="num-tabular rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-3 py-2 font-semibold">
-                    {hotelCount} Hotel Aktif
-                    {revId !== null && (
-                      <span className="text-[var(--ink-muted)]">
-                        {" "}
-                        · Rev #{revId}
+                      {tab.code}
+                    </span>
+                    <span>{tab.label}</span>
+                    {tab.path === '/admin' && adminSession.authenticated && (
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                          active
+                            ? 'bg-[#E8B84B] text-[var(--ink-primary)]'
+                            : 'bg-[var(--brand-pine)] text-white'
+                        }`}
+                      >
+                        Aktif
                       </span>
                     )}
-                  </span>
-                </div>
-              )}
-            </div>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
         </div>
       </header>
@@ -109,25 +100,23 @@ export function Layout({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="no-print border-t border-[var(--border-hairline)] bg-[var(--surface-paper)]/80">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <footer className="no-print border-t-2 border-[var(--ink-primary)] bg-[var(--surface-muted)]/45">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-[var(--ink-secondary)] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p className="max-w-2xl leading-relaxed">
-            Berbasis riset Kelompok 4 SI24A (UBP Karawang) dengan penyempurnaan
-            rubrik kontigu, indeks fasilitas 100 poin, serta audit matriks X, R,
-            V, dan skor Y<sub>i</sub>.
+            Berbasis riset Kelompok 4 SI24A (UBP Karawang) dengan penyempurnaan rubrik kontigu, indeks fasilitas 100 poin, serta audit matriks X, R, V, dan skor Y<sub>i</sub>.
           </p>
-          <div className="flex flex-wrap items-center gap-3 font-semibold text-[var(--ink-secondary)]">
+          <div className="flex flex-wrap items-center gap-2 font-semibold text-[var(--ink-primary)]">
             <button
               type="button"
-              onClick={() => navigate("/audit")}
-              className="min-h-11 rounded-lg px-2.5 py-2 hover:bg-[var(--surface-muted)] hover:text-[var(--brand-pine)]"
+              onClick={() => navigate('/audit')}
+              className="min-h-11 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]"
             >
               Audit Matriks MOORA
             </button>
             <button
               type="button"
-              onClick={() => navigate("/admin")}
-              className="min-h-11 rounded-lg px-2.5 py-2 hover:bg-[var(--surface-muted)] hover:text-[var(--brand-pine)]"
+              onClick={() => navigate('/admin')}
+              className="min-h-11 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]"
             >
               Panel Admin
             </button>

@@ -75,16 +75,16 @@
 
 .hero-title {
   font-family: "Fraunces", Georgia, serif;
-  font-size: clamp(1.65rem, 1.28rem + 1.55vw, 2.55rem);
-  line-height: 1.14;
-  letter-spacing: -0.02em;
-  font-weight: 600;
+  font-size: clamp(1.85rem, 1.35rem + 2.1vw, 2.85rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 700;
 }
 
 .section-title {
   font-family: "Fraunces", Georgia, serif;
-  font-size: clamp(1.2rem, 1.05rem + 0.65vw, 1.6rem);
-  line-height: 1.22;
+  font-size: clamp(1.25rem, 1.05rem + 0.7vw, 1.7rem);
+  line-height: 1.18;
   letter-spacing: -0.015em;
   font-weight: 600;
 }
@@ -96,7 +96,23 @@
 .editorial-panel {
   background-color: var(--surface-paper);
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border-radius: 6px;
+}
+
+.ledger-section {
+  background-color: var(--surface-paper);
+  border-top: 2px solid var(--ink-primary);
+  border-right: 1px solid var(--border-hairline);
+  border-bottom: 1px solid var(--border-hairline);
+  border-left: 1px solid var(--border-hairline);
+  border-radius: 4px;
+}
+
+.monolith-pine {
+  background-color: var(--brand-pine);
+  color: var(--surface-paper);
+  border: 1px solid var(--brand-pine-hover);
+  border-radius: 6px;
 }
 
 .tap-target {
@@ -162,8 +178,11 @@ input[type="range"].pine-slider {
     display: block !important;
   }
 
-  .editorial-panel {
+  .editorial-panel,
+  .ledger-section,
+  .monolith-pine {
     background: #ffffff !important;
+    color: #1c1917 !important;
     border-color: #d6d3d1 !important;
     box-shadow: none !important;
   }
