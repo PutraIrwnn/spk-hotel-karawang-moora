@@ -1,0 +1,104 @@
+# SPK Rekomendasi Hotel Kabupaten Karawang — Metode MOORA
+
+Sistem Pendukung Keputusan (SPK) berbasis web untuk memilih hotel terbaik di Kabupaten Karawang menggunakan metode **MOORA** (*Multi-Objective Optimization on the Basis of Ratio Analysis*). Sistem ini mengimplementasikan sekaligus menyempurnakan kajian akademik **Kelompok 4 SI24A (Universitas Buana Perjuangan Karawang)** dalam [Artikel_Kelompok4_SI24A.pdf](Artikel_Kelompok4_SI24A.pdf).
+
+## Fitur Utama (3 Permukaan)
+
+1. **Wisatawan (`/`)**
+   - Simulasi bobot prioritas dinamis (5 slider kriteria + 4 preset perjalanan: *Standar Aktif*, *Hemat Biaya*, *Bisnis & Akses Tol*, *Kenyamanan & Fasilitas*).
+   - Filter ketat (batas tarif kamar, Gerbang Tol Karawang Barat/Timur, minimal bintang, serta 8 checklist fasilitas).
+   - Pilihan lingkup normalisasi vektor MOORA: **Global Context** (anti *rank reversal*) atau **Subset Renormalize** (dengan deteksi otomatis pembalikan peringkat).
+   - Peta skematik koridor Tol Jakarta–Cikampek offline (SVG) + rincian kontribusi nilai $Y_i$ per hotel.
+2. **Audit MOORA (`/audit`)**
+   - Inspeksi lengkap **4 matriks**: Matriks Keputusan ($X$) + Pembagi Vektor ($\sqrt{\sum x_{ij}^2}$), Matriks Normalisasi ($R$), Matriks Terbobot ($V$), serta Nilai Optimasi ($Y_i$) & Peringkat Akhir.
+   - Beralih sumber audit secara langsung: **Data Aktif Sistem**, **Baseline Artikel (`A1–A10`, `25/20/15/25/15%`)**, atau **Simulasi Slider Wisatawan Saat Ini**.
+   - Grafik *diverging bar* $Y_i$ (mendukung skor bernilai negatif seperti `A7`), ekspor **CSV** aman dari *formula injection* (pilihan pemisah `,` atau `;` dengan UTF-8 BOM), dan format cetak **A4 Lanskap**.
+3. **Admin (`/admin`)**
+   - Autentikasi 1-akun (`scryptSync` + cookie `HttpOnly` yang tersimpan di SQLite).
+   - CRUD alternatif hotel beserta validasi geografis Karawang, pratinjau langsung indeks fasilitas `C4` (skala 0–100) & baris Matriks $X$, serta pengaman minimal 2 hotel aktif.
+   - Editor bobot kriteria global atomik (5 kriteria harus berjumlah tepat `100%`), riwayat revisi + *checksum*, serta tombol **Reset ke Baseline Artikel**.
+
+## Arsitektur Teknis
+
+- **Frontend:** React 19, Vite 6, Tailwind CSS v4, Lucide Icons, font lokal `@fontsource/fraunces` dan `@fontsource/plus-jakarta-sans` (100% offline tanpa CDN eksternal).
+- **Backend:** Hono + `@hono/node-server` menyajikan API `/api/*` sekaligus bundle SPA `dist/client` pada port tunggal (`127.0.0.1:3001`).
+- **Database:** SQLite bawaan **Node.js `node:sqlite` (`DatabaseSync`)** dalam mode WAL dan `foreign_keys = ON` di `data/spk_hotel.db` (tanpa kompilasi addon C++ / Python `node-gyp`).
+
+## Prasyarat & Menjalankan Aplikasi
+
+- **Node.js `>= 24.0.0`** (wajib untuk modul bawaan `node:sqlite`).
+
+### Cara Tercepat Demo Produksi Lokal (Windows)
+
+Klik dua kali atau jalankan dari Command Prompt / PowerShell:
+
+```bat
+start-demo.cmd
+```
+
+Script ini otomatis memeriksa Node.js v24+, membangun `dist/client` dan `dist/server` jika belum tersedia, lalu membuka server pada `http://127.0.0.1:3001`.
+
+### Perintah Pengembangan & Pengujian
+
+```powershell
+# 1. Pasang dependensi (sekali di awal)
+npm.cmd install
+
+# 2. Jalankan mode pengembangan (Backend :3001 + Vite HMR :5173)
+npm.cmd run dev
+
+# 3. Verifikasi TypeScript client & server
+npm.cmd run typecheck
+
+# 4. Jalankan unit test MOORA & integration test API/SQLite
+npm.cmd test
+
+# 5. Build client (Vite) dan server bundle (esbuild)
+npm.cmd run build
+
+# 6. Jalankan server hasil build secara langsung
+npm.cmd start
+
+# 7. Reset database ke baseline A1-A10 & bobot artikel (opsional)
+npm.cmd run db:reset-seed
+```
+
+> **Catatan PowerShell Windows:** Jika script `npm` PowerShell diblokir oleh *ExecutionPolicy*, gunakan `npm.cmd` secara eksplisit.
+
+## Konfigurasi & Kredensial Demo
+
+Salin `.env.example` menjadi `.env` bila ingin mengubah konfigurasi default:
+
+| Variabel | Default | Keterangan |
+| :--- | :--- | :--- |
+| `PORT` | `3001` | Port HTTP server |
+| `DB_PATH` | `data/spk_hotel.db` | Lokasi file database SQLite |
+| `ADMIN_USERNAME` | `admin` | Username akun Admin awal |
+| `ADMIN_PASSWORD` | `karawang-spk-admin` | Password akun Admin awal |
+| `SESSION_TTL_HOURS` | `24` | Masa berlaku sesi login Admin (jam) |
+| `COOKIE_SECURE` | `false` | Set `true` jika disajikan di balik HTTPS |
+
+> **Kredensial Demo Panel Admin (`/admin`):**
+> - **Username:** `admin`
+> - **Password:** `karawang-spk-admin`
+
+## Spesifikasi Kriteria & Baseline Artikel (`A1–A10`)
+
+| Kode | Kriteria | Atribut | Bobot Artikel | Satuan |
+| :--- | :--- | :--- | :---: | :--- |
+| `C1` | Tarif Kamar per Malam | Cost (`-`) | `25%` | Rupiah |
+| `C2` | Jarak ke Gerbang Tol Terdekat | Cost (`-`) | `20%` | km |
+| `C3` | Rating Ulasan Pengunjung | Benefit (`+`) | `15%` | Skor 1,0–5,0 |
+| `C4` | Kelengkapan Fasilitas Hotel | Benefit (`+`) | `25%` | Indeks 0–100 (8 item) |
+| `C5` | Kelas Bintang Hotel | Benefit (`+`) | `15%` | Bintang 1–5 |
+
+Hasil peringkat *golden baseline* (`A1–A10`, bobot `25/20/15/25/15%`):
+`#1 A3 Novotel (+0,1136)` > `#2 A6 Favehotel (+0,0773)` > `#3 A8 Delonix (+0,0603)` > `#4 A4 Brits (+0,0310)` > `#5 A2 Mercure (+0,0255)` > `#6 A5 Swiss-Belhotel (+0,0248)` > `#7 A9 Batiqa (+0,0177)` > `#8 A10 Front One Boutique (+0,0136)` > `#9 A1 Resinda (+0,0119)` > `#10 A7 Front One Akshaya (-0,0246)`.
+
+## 5 Catatan Perbaikan dari Artikel Kelompok 4 SI24A
+
+1. Halaman 3 naskah menyebut "lima penelitian terdahulu", sedangkan Tabel 1 memuat 15 referensi.
+2. Persamaan (1) halaman 11 tertulis `[x_ij]_{j x j}`; bentuk matematis yang tepat adalah matriks berordo `[x_ij]_{m x n}`.
+3. Persamaan (4) halaman 12 mengasumsikan indeks `1..g` selalu sebagai *benefit*, sedangkan Tabel 2 menetapkan `C1` & `C2` sebagai *cost* serta `C3–C5` sebagai *benefit* (sistem mengagregasi dinamis berdasarkan tipe atribut).
+4. Tabel 3 halaman 9–10 dirapikan memakai interval rapat tanpa celah pada `C2` (`[1,5; 2,5)`, `[2,5; 3,5)`, `[3,5; 5,0]`) dan `C3` (`[3,5; 4,0)`, `[4,0; 4,3)`, `[4,3; 4,6)`), memakai skala rating `1,0–5,0` Google Maps, serta rubrik 8 fasilitas berbobot total 100 poin pada `C4`.
+5. Bagian 2.4 halaman 11 diselaraskan bahwa konversi skala `1–5` dipakai untuk menyeragamkan atribut kualitatif fasilitas dengan atribut kuantitatif sebelum normalisasi vektor MOORA.
