@@ -114,3 +114,184 @@ test('SQLite migration seeds 10 hotels, preserves monotonic codes across delete,
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+import { createApp } from '../server/src/app.ts';
+import { loadConfig } from '../server/src/config.ts';
+
+test('Hono REST API enforces auth, handles MOORA audit/CSV formula safety, CRUD/weights/reset, and JSON 404s', async () => {
+  const { dir, dbPath } = makeTempDbPath('http');
+  const db = openDatabase(dbPath);
+  const config = loadConfig({
+    dbPath,
+    adminUsername: 'admin',
+    adminPassword: 'karawang-test-password',
+    nodeEnv: 'development',
+    showDemoHint: true,
+    cookieSecure: false,
+  });
+
+  try {
+    migrateAndSeed(db, { adminUsername: config.adminUsername, adminPassword: config.adminPassword });
+    const app = createApp(db, config);
+
+    // Health check
+    const healthRes = await app.request('/api/health');
+    assert.equal(healthRes.status, 200);
+    const healthBody = (await healthRes.json()) as {
+      status: string;
+      hotelCount: number;
+      foreignKeys: boolean;
+      journalMode: string;
+    };
+    assert.equal(healthBody.status, 'ok');
+    assert.equal(healthBody.hotelCount, 10);
+    assert.equal(healthBody.foreignKeys, true);
+    assert.equal(healthBody.journalMode.toLowerCase(), 'wal');
+
+    // Unmatched /api/* returns JSON 404 (never HTML)
+    const missingApiRes = await app.request('/api/nonexistent');
+    assert.equal(missingApiRes.status, 404);
+    assert.ok(missingApiRes.headers.get('content-type')?.includes('application/json'));
+
+    // Bootstrap
+    const bootRes = await app.request('/api/bootstrap');
+    assert.equal(bootRes.status, 200);
+    const bootBody = (await bootRes.json()) as { hotels: unknown[]; activeWeights: unknown[] };
+    assert.equal(bootBody.hotels.length, 10);
+    assert.equal(bootBody.activeWeights.length, 5);
+
+    // Audit source=custom & validation
+    const badAuditRes = await app.request('/api/moora/audit?source=custom&weights=50,50,10,0,0');
+    assert.equal(badAuditRes.status, 400);
+    const customAuditRes = await app.request('/api/moora/audit?source=custom&weights=45,20,15,10,10');
+    assert.equal(customAuditRes.status, 200);
+
+    // Admin me unauthenticated with showDemoHint=true
+    const meAnon = await app.request('/api/admin/me');
+    assert.equal(meAnon.status, 200);
+    assert.deepEqual(await meAnon.json(), { authenticated: false, showDemoHint: true });
+
+    // Admin routes reject unauthenticated access
+    const unauthPost = await app.request('/api/admin/hotels', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(unauthPost.status, 401);
+
+    // Wrong password rejected
+    const badLogin = await app.request('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'wrong' }),
+    });
+    assert.equal(badLogin.status, 401);
+
+    // Valid login sets HttpOnly cookie
+    const goodLogin = await app.request('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'admin', password: 'karawang-test-password' }),
+    });
+    assert.equal(goodLogin.status, 200);
+    const setCookie = goodLogin.headers.get('set-cookie') ?? '';
+    assert.ok(setCookie.includes('spk_session='));
+    assert.ok(setCookie.toLowerCase().includes('httponly'));
+    const cookieHeader = setCookie.split(';')[0]!;
+
+    // Authenticated POST hotel with CSV formula payload
+    const createRes = await app.request('/api/admin/hotels', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({
+        name: '=CMD|calc',
+        paperAlias: '+SUM(1,2)',
+        area: 'Cikampek',
+        address: 'Jl. Cikampek Raya No. 99',
+        roomRateIdr: 490_000,
+        tollDistanceKm: 3.1,
+        nearestTollGate: 'GT Karawang Timur',
+        reviewRating: 4.1,
+        starClass: 3,
+        latitude: -6.42,
+        longitude: 107.48,
+        facilities: ['wifi_cepat', 'parkir', 'restoran_sarapan'],
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const createdHotel = (await createRes.json()) as { id: number; code: string };
+    assert.equal(createdHotel.code, 'A11');
+
+    // CSV export with BOM, semicolon delimiter, custom weights, and formula neutralization
+    const csvRes = await app.request(
+      '/api/moora/export.csv?delimiter=semicolon&source=custom&weights=45,20,15,10,10',
+    );
+    assert.equal(csvRes.status, 200);
+    const csvBytes = new Uint8Array(await csvRes.arrayBuffer());
+    assert.deepEqual(Array.from(csvBytes.slice(0, 3)), [0xef, 0xbb, 0xbf]);
+    const csvText = new TextDecoder('utf-8', { ignoreBOM: true }).decode(csvBytes);
+    assert.ok(csvText.startsWith('\uFEFF'));
+    assert.ok(csvText.includes(';'));
+    assert.ok(csvText.includes("'=CMD|calc"));
+    assert.ok(csvText.includes("'+SUM(1,2)"));
+
+    // Weights batch update validation (400 if sum != 100, 200 if === 100)
+    const badWeightsRes = await app.request('/api/admin/criteria/weights', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({ C1: 30, C2: 20, C3: 15, C4: 25, C5: 20 }),
+    });
+    assert.equal(badWeightsRes.status, 400);
+
+    const goodWeightsRes = await app.request('/api/admin/criteria/weights', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({ C1: 30, C2: 20, C3: 15, C4: 20, C5: 15 }),
+    });
+    assert.equal(goodWeightsRes.status, 200);
+
+    // Reset baseline restores 10 hotels and 25/20/15/25/15 weights
+    const resetRes = await app.request('/api/admin/reset-baseline', {
+      method: 'POST',
+      headers: { Cookie: cookieHeader },
+    });
+    assert.equal(resetRes.status, 200);
+    const bootAfterReset = (await (await app.request('/api/bootstrap')).json()) as {
+      hotels: unknown[];
+      activeWeights: Array<{ weightPct: number }>;
+    };
+    assert.equal(bootAfterReset.hotels.length, 10);
+    assert.deepEqual(
+      bootAfterReset.activeWeights.map((w) => w.weightPct),
+      [25, 20, 15, 25, 15],
+    );
+
+    // Delete guard <= 2 via HTTP (409)
+    const currentHotels = bootAfterReset.hotels as Array<{ id: number }>;
+    for (let i = 0; i < 8; i++) {
+      const delOk = await app.request(`/api/admin/hotels/${currentHotels[i]!.id}`, {
+        method: 'DELETE',
+        headers: { Cookie: cookieHeader },
+      });
+      assert.equal(delOk.status, 200);
+    }
+    const delGuard = await app.request(`/api/admin/hotels/${currentHotels[8]!.id}`, {
+      method: 'DELETE',
+      headers: { Cookie: cookieHeader },
+    });
+    assert.equal(delGuard.status, 409);
+
+    // Reset back and logout
+    await app.request('/api/admin/reset-baseline', { method: 'POST', headers: { Cookie: cookieHeader } });
+    const logoutRes = await app.request('/api/admin/logout', {
+      method: 'POST',
+      headers: { Cookie: cookieHeader },
+    });
+    assert.equal(logoutRes.status, 200);
+    const meAfterLogout = await (await app.request('/api/admin/me', { headers: { Cookie: cookieHeader } })).json();
+    assert.deepEqual(meAfterLogout, { authenticated: false, showDemoHint: true });
+  } finally {
+    closeDatabaseGracefully(db);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
