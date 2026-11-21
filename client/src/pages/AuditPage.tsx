@@ -1,11 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
-  BookOpen,
   ChevronDown,
   Download,
-  FileSpreadsheet,
   Printer,
-  Scale,
 } from 'lucide-react';
 import {
   applyWeightPctsToCriteria,
@@ -71,7 +68,7 @@ export function AuditPage() {
     return null;
   }
 
-  // Sort results by code numeric order for X/R/V inspection tables, while Ranking table uses Y_i rank order
+  // Matrix tables index rows numerically (A1..A10) while the optimization table orders by Y_i rank.
   const byCodeResults = [...auditData.results].sort((a, b) =>
     a.hotel.code.localeCompare(b.hotel.code, 'en', { numeric: true }),
   );
@@ -92,12 +89,11 @@ export function AuditPage() {
 
   return (
     <div className="space-y-6">
-      {/* Print-Only Report Header */}
       <div className="print-only border-b-2 border-stone-800 pb-3 mb-4">
         <div className="flex items-start justify-between">
           <div>
             <h1 className="font-display text-xl font-bold text-stone-900">
-              Laporan Audit Perhitungan Metode MOORA — SPK Hotel Kabupaten Karawang
+              Laporan Audit Perhitungan Metode MOORA: SPK Hotel Kabupaten Karawang
             </h1>
             <p className="text-xs text-stone-700 mt-0.5">
               Sumber Data: {sourceTitle} · Jumlah Alternatif: {auditData.results.length} Hotel
@@ -110,18 +106,13 @@ export function AuditPage() {
         </div>
       </div>
 
-      {/* Screen Header & Controls */}
       <section className="no-print editorial-panel p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)] px-3 py-1 text-xs font-semibold text-[var(--brand-pine)]">
-              <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-              Transparansi Matriks &amp; Audit Akademik
-            </span>
-            <h1 className="section-title mt-2.5 text-[var(--ink-primary)]">
+            <h1 className="section-title text-[var(--ink-primary)]">
               Inspeksi Lengkap Matriks MOORA (X, R, V, dan Y<sub>i</sub>)
             </h1>
-            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[var(--ink-secondary)]">
+            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--ink-secondary)]">
               Verifikasi setiap tahapan normalisasi vektor, pembobotan kriteria Cost/Benefit, pembagi akar kuadrat, hingga ekspor CSV yang aman dari formula injection dan siap cetak A4 lanskap.
             </p>
           </div>
@@ -135,7 +126,7 @@ export function AuditPage() {
                 id="audit-csv-section"
                 value={csvSection}
                 onChange={(e) => setCsvSection(e.target.value as CsvSectionOption)}
-                className="flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
+                className="min-h-11 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-paper)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
               >
                 <option value="all">Semua Bagian (Lengkap)</option>
                 <option value="ranking">Peringkat &amp; Skor Yi</option>
@@ -153,7 +144,7 @@ export function AuditPage() {
                 id="audit-csv-delimiter"
                 value={delimiter}
                 onChange={(e) => setDelimiter(e.target.value as 'comma' | 'semicolon')}
-                className="flex-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-2.5 py-1.5 text-xs text-[var(--ink-primary)]"
+                className="min-h-11 flex-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-paper)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
               >
                 <option value="comma">Koma ( , ) · Standar Internasional</option>
                 <option value="semicolon">Titik Koma ( ; ) · Excel Indonesia</option>
@@ -164,7 +155,7 @@ export function AuditPage() {
               <a
                 href={csvUrl}
                 download
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-pine)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
+                className="min-h-11 inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-pine)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Unduh CSV Audit
@@ -172,7 +163,7 @@ export function AuditPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-muted)]"
+                className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--surface-muted)]"
               >
                 <Printer className="h-3.5 w-3.5" aria-hidden="true" />
                 Cetak A4 Lanskap
@@ -181,7 +172,6 @@ export function AuditPage() {
           </div>
         </div>
 
-        {/* Source Switcher Tabs */}
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-4">
           <span className="mr-1 text-xs font-semibold text-[var(--ink-muted)]">Sumber Audit:</span>
           {(
@@ -206,10 +196,10 @@ export function AuditPage() {
                 key={opt.key}
                 type="button"
                 onClick={() => setSource(opt.key)}
-                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`min-h-11 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
                     ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-white'
-                    : 'border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]'
+                    : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 {opt.label}
@@ -219,16 +209,14 @@ export function AuditPage() {
         </div>
       </section>
 
-      {/* Collapsible Formula & Paper Errata Panel */}
       <section className="no-print editorial-panel overflow-hidden">
         <button
           type="button"
           onClick={() => setShowMethodology((v) => !v)}
           aria-expanded={showMethodology}
-          className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-[var(--surface-canvas)]"
+          className="min-h-11 flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-[var(--surface-canvas)]"
         >
-          <span className="flex items-center gap-2 font-display text-base font-semibold text-[var(--ink-primary)]">
-            <BookOpen className="h-4 w-4 text-[var(--brand-pine)]" aria-hidden="true" />
+          <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
             Rumus MOORA &amp; 5 Catatan Perbaikan Teknis Artikel Kelompok 4
           </span>
           <ChevronDown
@@ -281,7 +269,6 @@ export function AuditPage() {
         </div>
       </section>
 
-      {/* Active Weights Summary Strip */}
       <section className="editorial-panel print-avoid-break p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 className="font-display text-sm font-semibold text-[var(--ink-primary)]">
@@ -321,7 +308,6 @@ export function AuditPage() {
         </div>
       </section>
 
-      {/* Matrix 1: Decision Matrix X + Divisors */}
       <section className="editorial-panel print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
@@ -380,7 +366,6 @@ export function AuditPage() {
         </div>
       </section>
 
-      {/* Matrix 2: Normalized Matrix R */}
       <section className="editorial-panel print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
@@ -424,7 +409,6 @@ export function AuditPage() {
         </div>
       </section>
 
-      {/* Matrix 3: Weighted Normalized Matrix V */}
       <section className="editorial-panel print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
@@ -475,7 +459,6 @@ export function AuditPage() {
         </div>
       </section>
 
-      {/* Matrix 4: Optimization Values Yi & Ranking */}
       <section className="editorial-panel print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--brand-pine-soft)]/55 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
@@ -513,7 +496,7 @@ export function AuditPage() {
                   <td className="px-4 py-2.5 font-bold text-[var(--ink-primary)]">
                     #{row.rank}
                     {row.isTie && (
-                      <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                      <span className="ml-1.5 rounded bg-[var(--accent-amber-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-amber-ink)]">
                         Tie
                       </span>
                     )}
@@ -550,19 +533,17 @@ export function AuditPage() {
 
       <DivergingYiChart
         results={auditData.results}
-        title={`Grafik Diverging Skor MOORA (Yi) — ${sourceTitle}`}
+        title={`Grafik Diverging Skor MOORA (Yi): ${sourceTitle}`}
       />
 
-      {/* Reference Rubric Accordion (No Print optional) */}
       <section className="no-print editorial-panel overflow-hidden">
         <button
           type="button"
           onClick={() => setShowRubric((v) => !v)}
           aria-expanded={showRubric}
-          className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-[var(--surface-canvas)]"
+          className="min-h-11 flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-[var(--surface-canvas)]"
         >
-          <span className="flex items-center gap-2 font-display text-base font-semibold text-[var(--ink-primary)]">
-            <FileSpreadsheet className="h-4 w-4 text-[var(--brand-pine)]" aria-hidden="true" />
+          <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
             Referensi Rubrik Konversi Skala 1–5 (Tabel 3 Kontigu) &amp; Katalog Fasilitas 100 Poin
           </span>
           <ChevronDown

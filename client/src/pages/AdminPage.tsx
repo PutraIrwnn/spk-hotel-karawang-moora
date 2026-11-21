@@ -2,14 +2,11 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import {
   AlertTriangle,
   CheckCircle2,
-  History,
-  KeyRound,
   LogOut,
   Pencil,
   Plus,
   RotateCcw,
   Save,
-  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { formatRupiah } from '@shared/moora.ts';
@@ -104,29 +101,24 @@ export function AdminPage() {
     refreshAdminSession,
   } = useAppState();
 
-  // Auth form
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
-  // Feedback & revisions
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [revisions, setRevisions] = useState<RevisionMeta[]>([]);
 
-  // Hotel CRUD form
   const [editingHotelId, setEditingHotelId] = useState<number | null>(null);
   const [editingOriginalCoords, setEditingOriginalCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [form, setForm] = useState<HotelFormState>(emptyHotelForm);
   const [formErrorDetails, setFormErrorDetails] = useState<Record<string, string[]> | null>(null);
   const [savingHotel, setSavingHotel] = useState(false);
 
-  // Confirm delete / reset
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [confirmResetBaseline, setConfirmResetBaseline] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  // Weights form
   const [weightsDraft, setWeightsDraft] = useState<Record<CriterionCode, number>>({
     C1: 25,
     C2: 20,
@@ -142,7 +134,7 @@ export function AdminPage() {
       const res = await fetchAdminRevisions();
       setRevisions(res.revisions);
     } catch {
-      // Ignore transient error
+      // Keep the prior revision list rendered if polling fails transiently.
     }
   }, [adminSession.authenticated]);
 
@@ -361,22 +353,17 @@ export function AdminPage() {
     return (
       <div className="mx-auto max-w-md py-6">
         <section className="editorial-panel p-6 sm:p-7">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--brand-pine-soft)] text-[var(--brand-pine)]">
-              <KeyRound className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div>
-              <h1 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
-                Masuk Panel Admin
-              </h1>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Kelola alternatif hotel Karawang &amp; bobot kriteria MOORA
-              </p>
-            </div>
+          <div>
+            <h1 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
+              Masuk Panel Admin
+            </h1>
+            <p className="mt-1 text-xs text-[var(--ink-muted)]">
+              Kelola alternatif hotel Karawang &amp; bobot kriteria MOORA
+            </p>
           </div>
 
           {adminSession.showDemoHint && (
-            <div className="mt-4 rounded-xl border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)]/70 p-3 text-xs text-[var(--ink-primary)]">
+            <div className="mt-4 rounded-lg border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)]/70 p-3 text-xs text-[var(--ink-primary)]">
               <p className="font-semibold text-[var(--brand-pine)]">Kredensial Demo Lokal:</p>
               <p className="mt-1">
                 Username: <code className="font-bold">admin</code> · Password:{' '}
@@ -388,7 +375,7 @@ export function AdminPage() {
           {authError && (
             <div
               role="alert"
-              className="mt-4 rounded-xl border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] p-3 text-xs font-medium text-[var(--cost-terracotta)]"
+              className="mt-4 rounded-lg border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] p-3 text-xs font-medium text-[var(--cost-terracotta)]"
             >
               {authError}
             </div>
@@ -406,7 +393,7 @@ export function AdminPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
-                className="mt-1.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3.5 py-2 text-sm text-[var(--ink-primary)]"
+                className="min-h-11 mt-1.5 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-sm text-[var(--ink-primary)]"
               />
             </div>
 
@@ -421,14 +408,14 @@ export function AdminPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="mt-1.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3.5 py-2 text-sm text-[var(--ink-primary)]"
+                className="min-h-11 mt-1.5 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-sm text-[var(--ink-primary)]"
               />
             </div>
 
             <button
               type="submit"
               disabled={authSubmitting}
-              className="w-full rounded-xl bg-[var(--brand-pine)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)] disabled:opacity-60"
+              className="min-h-11 w-full rounded-lg bg-[var(--brand-pine)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)] disabled:opacity-60"
             >
               {authSubmitting ? 'Memeriksa Sesi...' : 'Masuk ke Panel Admin'}
             </button>
@@ -443,16 +430,12 @@ export function AdminPage() {
 
   return (
     <div className="space-y-6">
-      {/* Admin Top Header */}
       <section className="editorial-panel p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-[var(--brand-pine)]" aria-hidden="true" />
-              <h1 className="section-title text-[var(--ink-primary)]">
-                Panel Administrasi Katalog &amp; Bobot MOORA
-              </h1>
-            </div>
+            <h1 className="section-title text-[var(--ink-primary)]">
+              Panel Administrasi Katalog &amp; Bobot MOORA
+            </h1>
             <p className="mt-1 text-xs text-[var(--ink-secondary)]">
               Masuk sebagai <strong>{adminSession.username ?? 'admin'}</strong> · Perubahan langsung memperbarui peringkat Wisatawan dan matriks Audit MOORA.
             </p>
@@ -463,26 +446,26 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={() => setConfirmResetBaseline(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--cost-terracotta)] hover:bg-[#f7e2db]"
+                className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--cost-terracotta)] hover:bg-[#f7e2db]"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Reset ke Baseline Artikel
               </button>
             ) : (
-              <div className="flex items-center gap-2 rounded-xl border border-[var(--cost-terracotta)] bg-[var(--cost-terracotta-soft)] px-3 py-1.5 text-xs">
-                <span className="font-semibold text-[#6c230f]">Kembalikan A1–A10 &amp; bobot asli?</span>
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--cost-terracotta)] bg-[var(--cost-terracotta-soft)] px-3 py-1.5 text-xs">
+                <span className="font-semibold text-[var(--cost-terracotta)]">Kembalikan A1–A10 &amp; bobot asli?</span>
                 <button
                   type="button"
                   disabled={resetting}
                   onClick={() => void handleResetBaseline()}
-                  className="rounded-lg bg-[var(--cost-terracotta)] px-2.5 py-1 font-semibold text-white"
+                  className="min-h-11 rounded-lg bg-[var(--cost-terracotta)] px-3 py-2 font-semibold text-white"
                 >
                   {resetting ? 'Mereset...' : 'Ya, Reset'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmResetBaseline(false)}
-                  className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-2 py-1 font-medium text-[var(--ink-secondary)]"
+                  className="min-h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 font-medium text-[var(--ink-secondary)]"
                 >
                   Batal
                 </button>
@@ -492,7 +475,7 @@ export function AdminPage() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               Keluar
@@ -519,9 +502,7 @@ export function AdminPage() {
         )}
       </section>
 
-      {/* Main Split: Hotel List + Create/Edit Form */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        {/* Left: Active Hotels Table + Weights */}
         <div className="space-y-6 lg:col-span-7">
           <section className="editorial-panel overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3.5">
@@ -538,7 +519,7 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={cancelEditHotel}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-pine)] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[var(--brand-pine-hover)]"
+                className="min-h-11 inline-flex items-center gap-1 rounded-lg bg-[var(--brand-pine)] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-pine-hover)]"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Hotel Baru
@@ -567,7 +548,7 @@ export function AdminPage() {
                         <span className="text-[11px] text-[var(--ink-muted)]">· {hotel.area}</span>
                       </div>
                       <p className="num-tabular mt-1 text-[11px] text-[var(--ink-secondary)]">
-                        {formatRupiah(hotel.roomRateIdr)} · {hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km ({hotel.nearestTollGate}) · Rating {hotel.reviewRating.toFixed(1).replace('.', ',')} · ★{hotel.starClass} · Indeks C4: {calculateFacilityIndex(hotel.facilities)}
+                        {formatRupiah(hotel.roomRateIdr)} · {hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km ({hotel.nearestTollGate}) · Rating {hotel.reviewRating.toFixed(1).replace('.', ',')} · Bintang {hotel.starClass} · Indeks C4: {calculateFacilityIndex(hotel.facilities)}
                       </p>
                     </div>
 
@@ -575,9 +556,9 @@ export function AdminPage() {
                       <button
                         type="button"
                         onClick={() => startEditHotel(hotel)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 py-1 font-semibold text-[var(--ink-primary)] hover:border-[var(--brand-pine)]"
+                        className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 font-semibold text-[var(--ink-primary)] hover:border-[var(--brand-pine)]"
                       >
-                        <Pencil className="h-3 w-3" aria-hidden="true" />
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         Edit
                       </button>
 
@@ -591,9 +572,9 @@ export function AdminPage() {
                               ? `Hapus ${hotel.code}`
                               : 'Minimal harus tersisa 2 hotel aktif'
                           }
-                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--cost-terracotta-border)] bg-[var(--surface-canvas)] px-2.5 py-1 font-semibold text-[var(--cost-terracotta)] hover:bg-[var(--cost-terracotta-soft)] disabled:cursor-not-allowed disabled:opacity-45"
+                          className="min-h-11 inline-flex items-center gap-1 rounded-lg border border-[var(--cost-terracotta-border)] bg-[var(--surface-canvas)] px-3 py-2 font-semibold text-[var(--cost-terracotta)] hover:bg-[var(--cost-terracotta-soft)] disabled:cursor-not-allowed disabled:opacity-45"
                         >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Hapus
                         </button>
                       ) : (
@@ -601,14 +582,14 @@ export function AdminPage() {
                           <button
                             type="button"
                             onClick={() => void handleDeleteHotel(hotel)}
-                            className="rounded-lg bg-[var(--cost-terracotta)] px-2.5 py-1 font-semibold text-white"
+                            className="min-h-11 rounded-lg bg-[var(--cost-terracotta)] px-3 py-2 font-semibold text-white"
                           >
                             Ya, Hapus
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-2 py-1 text-[var(--ink-secondary)]"
+                            className="min-h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 text-[var(--ink-secondary)]"
                           >
                             Batal
                           </button>
@@ -621,7 +602,6 @@ export function AdminPage() {
             </div>
           </section>
 
-          {/* Weights Editor */}
           <section className="editorial-panel p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -637,7 +617,7 @@ export function AdminPage() {
                 onClick={() =>
                   setWeightsDraft({ C1: 25, C2: 20, C3: 15, C4: 25, C5: 15 })
                 }
-                className="rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
+                className="min-h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
               >
                 Isi Bobot Artikel (25/20/15/25/15)
               </button>
@@ -667,7 +647,7 @@ export function AdminPage() {
                             [crit.code]: Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))),
                           }))
                         }
-                        className="num-tabular w-full rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-sm font-semibold text-[var(--ink-primary)]"
+                        className="num-tabular min-h-11 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-2 text-sm font-semibold text-[var(--ink-primary)]"
                       />
                       <span className="text-xs text-[var(--ink-muted)]">%</span>
                     </div>
@@ -697,7 +677,7 @@ export function AdminPage() {
                 <button
                   type="submit"
                   disabled={weightsSum !== 100 || savingWeights}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-pine)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="min-h-11 inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-pine)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" aria-hidden="true" />
                   {savingWeights ? 'Menyimpan...' : 'Simpan Bobot Kriteria'}
@@ -706,10 +686,8 @@ export function AdminPage() {
             </form>
           </section>
 
-          {/* Revision History */}
           <section className="editorial-panel overflow-hidden">
-            <div className="flex items-center gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
-              <History className="h-4 w-4 text-[var(--brand-pine)]" aria-hidden="true" />
+            <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
               <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
                 Log Revisi Katalog &amp; Bobot
               </h2>
@@ -739,7 +717,6 @@ export function AdminPage() {
           </section>
         </div>
 
-        {/* Right: Hotel Add / Edit Form + Live Preview */}
         <section className="editorial-panel p-5 lg:col-span-5 lg:sticky lg:top-24">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
@@ -749,7 +726,7 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={cancelEditHotel}
-                className="text-xs font-semibold text-[var(--ink-secondary)] hover:underline"
+                className="min-h-11 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
               >
                 Batal Edit
               </button>
@@ -757,7 +734,7 @@ export function AdminPage() {
           </div>
 
           {formErrorDetails && (
-            <div className="mt-3 rounded-xl border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] p-3 text-xs text-[#6c230f]">
+            <div className="mt-3 rounded-lg border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] p-3 text-xs text-[var(--cost-terracotta)]">
               <p className="font-semibold">Rincian Validasi:</p>
               <ul className="mt-1 list-disc pl-4">
                 {Object.entries(formErrorDetails).map(([field, msgs]) =>
@@ -771,8 +748,7 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* Live C4 & Matrix X Preview */}
-          <div className="mt-4 rounded-xl border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)]/55 p-3.5 text-xs">
+          <div className="mt-4 rounded-lg border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)]/55 p-3.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-[var(--brand-pine)]">
                 Pratinjau Konversi MOORA Langsung
@@ -783,7 +759,7 @@ export function AdminPage() {
             </div>
             <div className="num-tabular mt-2 grid grid-cols-5 gap-1.5 text-center">
               {(['C1', 'C2', 'C3', 'C4', 'C5'] as const).map((code, idx) => (
-                <div key={code} className="rounded-lg bg-[var(--surface-paper)] py-1 border border-[var(--border-hairline)]">
+                <div key={code} className="rounded border border-[var(--border-hairline)] bg-[var(--surface-paper)] py-1">
                   <div className="text-[10px] text-[var(--ink-muted)]">{code}</div>
                   <div className="font-bold text-[var(--ink-primary)]">{parsedPreview.matrixX[idx]}</div>
                 </div>
@@ -809,7 +785,7 @@ export function AdminPage() {
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   placeholder="cth. Hotel Citra Karawang"
-                  className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -823,7 +799,7 @@ export function AdminPage() {
                   required
                   value={form.area}
                   onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -836,7 +812,7 @@ export function AdminPage() {
                   type="text"
                   value={form.paperAlias}
                   onChange={(e) => setForm((f) => ({ ...f, paperAlias: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -850,7 +826,7 @@ export function AdminPage() {
                   required
                   value={form.address}
                   onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -866,7 +842,7 @@ export function AdminPage() {
                   required
                   value={form.roomRateIdr}
                   onChange={(e) => setForm((f) => ({ ...f, roomRateIdr: e.target.value }))}
-                  className="num-tabular mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -878,7 +854,7 @@ export function AdminPage() {
                   id="hotel-stars"
                   value={form.starClass}
                   onChange={(e) => setForm((f) => ({ ...f, starClass: e.target.value }))}
-                  className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 >
                   {[1, 2, 3, 4, 5].map((s) => (
                     <option key={s} value={s}>
@@ -901,7 +877,7 @@ export function AdminPage() {
                   required
                   value={form.tollDistanceKm}
                   onChange={(e) => setForm((f) => ({ ...f, tollDistanceKm: e.target.value }))}
-                  className="num-tabular mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -915,7 +891,7 @@ export function AdminPage() {
                   onChange={(e) =>
                     setForm((f) => ({ ...f, nearestTollGate: e.target.value as TollGateName }))
                   }
-                  className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 >
                   <option value="GT Karawang Barat">GT Karawang Barat</option>
                   <option value="GT Karawang Timur">GT Karawang Timur</option>
@@ -935,7 +911,7 @@ export function AdminPage() {
                   required
                   value={form.reviewRating}
                   onChange={(e) => setForm((f) => ({ ...f, reviewRating: e.target.value }))}
-                  className="num-tabular mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -949,7 +925,7 @@ export function AdminPage() {
                   pattern="\d{4}-\d{2}"
                   value={form.dataObservedAt}
                   onChange={(e) => setForm((f) => ({ ...f, dataObservedAt: e.target.value }))}
-                  className="num-tabular mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -964,7 +940,7 @@ export function AdminPage() {
                   required
                   value={form.latitude}
                   onChange={(e) => setForm((f) => ({ ...f, latitude: e.target.value }))}
-                  className="num-tabular mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -979,32 +955,31 @@ export function AdminPage() {
                   required
                   value={form.longitude}
                   onChange={(e) => setForm((f) => ({ ...f, longitude: e.target.value }))}
-                  className="num-tabular mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
+                  className="num-tabular min-h-11 mt-1 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-sm text-[var(--ink-primary)]"
                 />
               </div>
             </div>
 
             {coordsChangedWhileEditing && (
-              <div className="rounded-xl border border-amber-300 bg-[var(--accent-amber-soft)] p-2.5 text-[11px] text-amber-950">
-                Koordinat berubah — pastikan <strong>Jarak ke Tol (km)</strong> dan <strong>Gerbang Tol Terdekat</strong> sudah sesuai rute jalan raya terbaru.
+              <div className="rounded-lg border border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] p-3 text-xs text-[var(--accent-amber-ink)]">
+                Koordinat berubah. Pastikan <strong>Jarak ke Tol (km)</strong> dan <strong>Gerbang Tol Terdekat</strong> sudah sesuai rute jalan raya terbaru.
               </div>
             )}
 
-            {/* Facilities checklist */}
             <div className="pt-1">
               <span className="block font-semibold text-[var(--ink-secondary)]">
                 C4 · Daftar Fasilitas (Pembentuk Indeks 0–100)
               </span>
-              <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {FACILITY_CATALOG.map((item) => {
                   const checked = form.facilities.includes(item.key);
                   return (
                     <label
                       key={item.key}
-                      className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
+                      className={`min-h-11 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
                         checked
-                          ? 'border-[var(--brand-pine)] bg-[var(--brand-pine-soft)] text-[var(--ink-primary)]'
-                          : 'border-[var(--border-hairline)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]'
+                          ? 'border-[var(--brand-pine)] bg-[var(--brand-pine-soft)] font-semibold text-[var(--ink-primary)]'
+                          : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)]'
                       }`}
                     >
                       <span className="flex items-center gap-2">
@@ -1012,11 +987,11 @@ export function AdminPage() {
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleFacility(item.key)}
-                          className="accent-[var(--brand-pine)]"
+                          className="h-4 w-4 accent-[var(--brand-pine)]"
                         />
                         <span>{item.label}</span>
                       </span>
-                      <span className="num-tabular text-[10px] font-semibold text-[var(--ink-muted)]">
+                      <span className="num-tabular text-[11px] font-semibold text-[var(--ink-muted)]">
                         +{item.points}
                       </span>
                     </label>
@@ -1028,7 +1003,7 @@ export function AdminPage() {
             <button
               type="submit"
               disabled={savingHotel}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-pine)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)] disabled:opacity-60"
+              className="min-h-11 mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--brand-pine)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)] disabled:opacity-60"
             >
               <Save className="h-4 w-4" aria-hidden="true" />
               {savingHotel

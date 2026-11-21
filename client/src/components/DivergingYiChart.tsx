@@ -29,7 +29,7 @@ export function DivergingYiChart({
   const plotWidth = 382;
   const zeroX = plotLeft + ((0 - domainMin) / domainSpan) * plotWidth;
 
-  const rowHeight = 32;
+  const rowHeight = 34;
   const topPad = 42;
   const bottomPad = 24;
   const svgHeight = topPad + results.length * rowHeight + bottomPad;
@@ -38,7 +38,7 @@ export function DivergingYiChart({
 
   return (
     <section className="editorial-panel print-avoid-break overflow-hidden">
-      <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/50 px-4 py-3">
+      <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/60 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">
             {title}
@@ -63,42 +63,26 @@ export function DivergingYiChart({
           role="img"
           aria-label="Grafik batang diverging nilai optimasi MOORA positif dan negatif"
         >
-          {/* Baseline zero header & axis */}
           <text
             x={zeroX}
             y="18"
             textAnchor="middle"
             fontSize="10"
             fontWeight="700"
-            fill="#574d43"
+            fill="#52473E"
             style={{ fontVariantNumeric: 'tabular-nums' }}
           >
             0,0000
           </text>
-          <line
-            x1={plotLeft}
-            y1="26"
-            x2={plotLeft + plotWidth}
-            y2="26"
-            stroke="#e4ddd0"
-            strokeWidth="1"
-          />
-          <line
-            x1={zeroX}
-            y1="24"
-            x2={zeroX}
-            y2={svgHeight - bottomPad + 6}
-            stroke="#574d43"
-            strokeWidth="1.5"
-          />
+          <line x1={plotLeft} y1="26" x2={plotLeft + plotWidth} y2="26" stroke="#D5CBBA" strokeWidth="1" />
+          <line x1={zeroX} y1="24" x2={zeroX} y2={svgHeight - bottomPad + 6} stroke="#52473E" strokeWidth="1.5" />
 
-          {/* Vertical subtle border guides */}
           <line
             x1={plotLeft}
             y1="26"
             x2={plotLeft}
             y2={svgHeight - bottomPad + 6}
-            stroke="#ece6da"
+            stroke="#E2D9C8"
             strokeWidth="1"
             strokeDasharray="3 3"
           />
@@ -107,7 +91,7 @@ export function DivergingYiChart({
             y1="26"
             x2={plotLeft + plotWidth}
             y2={svgHeight - bottomPad + 6}
-            stroke="#ece6da"
+            stroke="#E2D9C8"
             strokeWidth="1"
             strokeDasharray="3 3"
           />
@@ -129,6 +113,23 @@ export function DivergingYiChart({
               <g
                 key={item.hotel.code}
                 onClick={onSelectHotel ? () => onSelectHotel(item.hotel.code) : undefined}
+                onKeyDown={
+                  onSelectHotel
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectHotel(item.hotel.code);
+                        }
+                      }
+                    : undefined
+                }
+                role={onSelectHotel ? 'button' : undefined}
+                tabIndex={onSelectHotel ? 0 : undefined}
+                aria-label={
+                  onSelectHotel
+                    ? `Pilih ${item.hotel.name} peringkat ${item.rank}`
+                    : undefined
+                }
                 style={{ cursor: onSelectHotel ? 'pointer' : 'default' }}
               >
                 <rect
@@ -137,14 +138,14 @@ export function DivergingYiChart({
                   width="752"
                   height={rowHeight - 4}
                   rx="6"
-                  fill={isSelected ? '#edf5f1' : idx % 2 === 1 ? '#faf7f1' : 'transparent'}
+                  fill={isSelected ? '#E4F1EB' : idx % 2 === 1 ? '#F8F4EC' : 'transparent'}
                 />
                 <text
                   x="14"
                   y={barCenterY + 4}
                   fontSize="11"
                   fontWeight="700"
-                  fill={item.rank <= 3 ? '#1f5e47' : '#6b6055'}
+                  fill={item.rank <= 3 ? '#184D39' : '#52473E'}
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   #{item.rank}
@@ -154,7 +155,7 @@ export function DivergingYiChart({
                   y={barCenterY + 4}
                   fontSize="11"
                   fontWeight="700"
-                  fill="#40372f"
+                  fill="#1F1A16"
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   {item.hotel.code}
@@ -164,19 +165,19 @@ export function DivergingYiChart({
                   y={barCenterY + 4}
                   fontSize="11.5"
                   fontWeight={isSelected ? '700' : '500'}
-                  fill="#29221c"
+                  fill="#1F1A16"
                 >
                   {label}
                 </text>
 
                 <rect
                   x={barX}
-                  y={y + 7}
+                  y={y + 8}
                   width={barW}
-                  height={rowHeight - 14}
+                  height={rowHeight - 16}
                   rx="3"
-                  fill={isNegative ? '#b34625' : '#1f5e47'}
-                  opacity={isSelected ? 1 : 0.88}
+                  fill={isNegative ? '#8C2D14' : '#184D39'}
+                  opacity={isSelected ? 1 : 0.9}
                 />
 
                 <text
@@ -185,7 +186,7 @@ export function DivergingYiChart({
                   textAnchor="end"
                   fontSize="11.5"
                   fontWeight="700"
-                  fill={isNegative ? '#983519' : '#1b503c'}
+                  fill={isNegative ? '#8C2D14' : '#184D39'}
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   {item.yi > 0 ? '+' : ''}

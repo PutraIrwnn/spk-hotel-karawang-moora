@@ -1,31 +1,43 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
-import { Hono } from 'hono';
-import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import fs from "node:fs";
+import path from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { Hono } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   PAPER_BASELINE_HOTELS,
   PAPER_DEFAULT_WEIGHTS,
   PAPER_ERRATA_NOTES,
-} from '../../shared/baseline.ts';
-import { applyWeightPctsToCriteria, computeMoora } from '../../shared/moora.ts';
+} from "../../shared/baseline.ts";
+import { applyWeightPctsToCriteria, computeMoora } from "../../shared/moora.ts";
 import {
   CONVERSION_RUBRIC,
   CRITERIA_DEFINITIONS,
   FACILITY_CATALOG,
   TRAVELER_PRESETS,
-} from '../../shared/rubric.ts';
-import type { AuditSource, BootstrapPayload, HotelRecord, MooraAuditOutput } from '../../shared/types.ts';
+} from "../../shared/rubric.ts";
+import type {
+  AuditSource,
+  BootstrapPayload,
+  HotelRecord,
+  MooraAuditOutput,
+} from "../../shared/types.ts";
 import {
   hotelInputSchema,
   loginSchema,
   parseCustomWeightsParam,
   weightsUpdateSchema,
-} from '../../shared/validation.ts';
-import { requireAdminAuth, SESSION_COOKIE_NAME } from './auth/middleware.ts';
-import { loginAdmin, logoutSession, verifySessionToken } from './auth/service.ts';
-import type { AppConfig } from './config.ts';
-import { computeExpectedBaselineChecksum, resetCatalogToBaseline } from './db/migrate-and-seed.ts';
+} from "../../shared/validation.ts";
+import { requireAdminAuth, SESSION_COOKIE_NAME } from "./auth/middleware.ts";
+import {
+  loginAdmin,
+  logoutSession,
+  verifySessionToken,
+} from "./auth/service.ts";
+import type { AppConfig } from "./config.ts";
+import {
+  computeExpectedBaselineChecksum,
+  resetCatalogToBaseline,
+} from "./db/migrate-and-seed.ts";
 import {
   ConflictError,
   computeCatalogChecksum,
@@ -37,31 +49,39 @@ import {
   getLatestRevisions,
   updateCriteriaWeightsBatch,
   updateHotel,
-} from './db/repository.ts';
-import { buildMooraCsv, type CsvDelimiter, type CsvSection } from './services/csv-export.ts';
+} from "./db/repository.ts";
+import {
+  buildMooraCsv,
+  type CsvDelimiter,
+  type CsvSection,
+} from "./services/csv-export.ts";
 
 const MIME_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.mjs': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
 };
 
-function zodDetails(issues: Array<{ path: (string | number)[]; message: string }>): Record<string, string[]> {
+function zodDetails(
+  issues: Array<{ path: (string | number)[]; message: string }>,
+): Record<string, string[]> {
   const details: Record<string, string[]> = {};
   for (const issue of issues) {
-    const key = issue.path.length > 0 ? issue.path.join('.') : '_root';
-    details[key] = details[key] ? [...details[key]!, issue.message] : [issue.message];
+    const key = issue.path.length > 0 ? issue.path.join(".") : "_root";
+    details[key] = details[key]
+      ? [...details[key]!, issue.message]
+      : [issue.message];
   }
   return details;
 }
@@ -71,12 +91,18 @@ function resolveAuditInputs(
   sourceRaw: string | undefined,
   weightsRaw: string | undefined,
 ):
-  | { ok: true; source: AuditSource; checksum: string; revId: number | null; audit: MooraAuditOutput }
+  | {
+      ok: true;
+      source: AuditSource;
+      checksum: string;
+      revId: number | null;
+      audit: MooraAuditOutput;
+    }
   | { ok: false; status: 400; code: string; message: string } {
   const source: AuditSource =
-    sourceRaw === 'baseline' || sourceRaw === 'custom' ? sourceRaw : 'active';
+    sourceRaw === "baseline" || sourceRaw === "custom" ? sourceRaw : "active";
 
-  if (source === 'baseline') {
+  if (source === "baseline") {
     const hotels = PAPER_BASELINE_HOTELS as readonly HotelRecord[];
     const audit = computeMoora(hotels, PAPER_DEFAULT_WEIGHTS);
     return {
@@ -92,14 +118,15 @@ function resolveAuditInputs(
   const activeWeights = getCriteriaWeights(db);
   const latestRev = getLatestRevisions(db, 1)[0] ?? null;
 
-  if (source === 'custom') {
+  if (source === "custom") {
     const parsed = parseCustomWeightsParam(weightsRaw);
     if (!parsed) {
       return {
         ok: false,
         status: 400,
-        code: 'INVALID_WEIGHTS',
-        message: 'Parameter weights harus berupa 5 bilangan bulat 0..100 yang berjumlah tepat 100 (contoh: weights=45,20,15,10,10).',
+        code: "INVALID_WEIGHTS",
+        message:
+          "Parameter weights harus berupa 5 bilangan bulat 0..100 yang berjumlah tepat 100 (contoh: weights=45,20,15,10,10).",
       };
     }
     const customCriteria = applyWeightPctsToCriteria(activeWeights, parsed);
@@ -117,7 +144,8 @@ function resolveAuditInputs(
   return {
     ok: true,
     source,
-    checksum: latestRev?.checksum ?? computeCatalogChecksum(hotels, activeWeights),
+    checksum:
+      latestRev?.checksum ?? computeCatalogChecksum(hotels, activeWeights),
     revId: latestRev?.revId ?? null,
     audit,
   };
@@ -130,23 +158,25 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     if (err instanceof ConflictError) {
       return c.json({ error: { code: err.code, message: err.message } }, 409);
     }
-    console.error('[api:error]', err);
+    console.error("[api:error]", err);
     return c.json(
       {
         error: {
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'Terjadi kesalahan internal pada server.',
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Terjadi kesalahan internal pada server.",
         },
       },
       500,
     );
   });
 
-  // 1. Health Check
-  app.get('/api/health', (c) => {
-    const distClientReady = fs.existsSync(path.join(config.distClientDir, 'index.html'));
+  app.get("/api/health", (c) => {
+    const distClientReady = fs.existsSync(
+      path.join(config.distClientDir, "index.html"),
+    );
     const health = getDbHealth(db, distClientReady);
-    const status = health.quickCheckOk && health.foreignKeys ? 'ok' : 'degraded';
+    const status =
+      health.quickCheckOk && health.foreignKeys ? "ok" : "degraded";
     return c.json({
       status,
       nodeVersion: process.versions.node,
@@ -154,8 +184,7 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     });
   });
 
-  // 2. Bootstrap Payload
-  app.get('/api/bootstrap', (c) => {
+  app.get("/api/bootstrap", (c) => {
     const hotels = getAllHotelsWithFacilities(db);
     const activeWeights = getCriteriaWeights(db);
     const latestRevision = getLatestRevisions(db, 1)[0] ?? null;
@@ -175,11 +204,17 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     return c.json(payload);
   });
 
-  // 3. Public MOORA Audit
-  app.get('/api/moora/audit', (c) => {
-    const resolved = resolveAuditInputs(db, c.req.query('source'), c.req.query('weights'));
+  app.get("/api/moora/audit", (c) => {
+    const resolved = resolveAuditInputs(
+      db,
+      c.req.query("source"),
+      c.req.query("weights"),
+    );
     if (!resolved.ok) {
-      return c.json({ error: { code: resolved.code, message: resolved.message } }, resolved.status);
+      return c.json(
+        { error: { code: resolved.code, message: resolved.message } },
+        resolved.status,
+      );
     }
     return c.json({
       source: resolved.source,
@@ -189,21 +224,34 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     });
   });
 
-  // 4. Public MOORA CSV Export
-  app.get('/api/moora/export.csv', (c) => {
-    const resolved = resolveAuditInputs(db, c.req.query('source'), c.req.query('weights'));
+  app.get("/api/moora/export.csv", (c) => {
+    const resolved = resolveAuditInputs(
+      db,
+      c.req.query("source"),
+      c.req.query("weights"),
+    );
     if (!resolved.ok) {
-      return c.json({ error: { code: resolved.code, message: resolved.message } }, resolved.status);
+      return c.json(
+        { error: { code: resolved.code, message: resolved.message } },
+        resolved.status,
+      );
     }
 
-    const delimiterRaw = c.req.query('delimiter');
-    const delimiter: CsvDelimiter = delimiterRaw === 'semicolon' ? 'semicolon' : 'comma';
+    const delimiterRaw = c.req.query("delimiter");
+    const delimiter: CsvDelimiter =
+      delimiterRaw === "semicolon" ? "semicolon" : "comma";
 
-    const sectionRaw = c.req.query('section');
-    const validSections: CsvSection[] = ['all', 'ranking', 'matrix_x', 'matrix_norm', 'matrix_weighted'];
+    const sectionRaw = c.req.query("section");
+    const validSections: CsvSection[] = [
+      "all",
+      "ranking",
+      "matrix_x",
+      "matrix_norm",
+      "matrix_weighted",
+    ];
     const section: CsvSection = validSections.includes(sectionRaw as CsvSection)
       ? (sectionRaw as CsvSection)
-      : 'all';
+      : "all";
 
     const csv = buildMooraCsv(resolved.audit, {
       delimiter,
@@ -213,23 +261,25 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     });
 
     const filename = `spk-hotel-karawang-moora-${resolved.source}-${resolved.checksum}.csv`;
-    const csvBytes = Buffer.from(csv, 'utf8');
+    const csvBytes = Buffer.from(csv, "utf8");
     return new Response(csvBytes, {
       status: 200,
       headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-        'Cache-Control': 'no-store',
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
       },
     });
   });
 
-  // 5-7. Admin Session Endpoints
-  app.get('/api/admin/me', (c) => {
+  app.get("/api/admin/me", (c) => {
     const token = getCookie(c, SESSION_COOKIE_NAME);
     const verified = verifySessionToken(db, token);
     if (!verified) {
-      return c.json({ authenticated: false, showDemoHint: config.showDemoHint });
+      return c.json({
+        authenticated: false,
+        showDemoHint: config.showDemoHint,
+      });
     }
     return c.json({
       authenticated: true,
@@ -238,12 +288,15 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     });
   });
 
-  app.post('/api/admin/login', async (c) => {
+  app.post("/api/admin/login", async (c) => {
     let rawBody: unknown;
     try {
       rawBody = await c.req.json();
     } catch {
-      return c.json({ error: { code: 'INVALID_JSON', message: 'Body JSON tidak valid.' } }, 400);
+      return c.json(
+        { error: { code: "INVALID_JSON", message: "Body JSON tidak valid." } },
+        400,
+      );
     }
 
     const parsed = loginSchema.safeParse(rawBody);
@@ -251,8 +304,8 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       return c.json(
         {
           error: {
-            code: 'VALIDATION_ERROR',
-            message: 'Username dan password wajib diisi.',
+            code: "VALIDATION_ERROR",
+            message: "Username dan password wajib diisi.",
             details: zodDetails(parsed.error.issues),
           },
         },
@@ -260,7 +313,7 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       );
     }
 
-    const clientKey = c.req.header('x-forwarded-for') ?? 'localhost';
+    const clientKey = c.req.header("x-forwarded-for") ?? "localhost";
     const result = loginAdmin(
       db,
       parsed.data.username,
@@ -269,11 +322,11 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       config.sessionTtlHours,
     );
 
-    if (result.status === 'rate_limited') {
+    if (result.status === "rate_limited") {
       return c.json(
         {
           error: {
-            code: 'RATE_LIMITED',
+            code: "RATE_LIMITED",
             message: `Terlalu banyak percobaan login gagal. Coba lagi dalam ${result.retryAfterSec} detik.`,
           },
         },
@@ -281,12 +334,12 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       );
     }
 
-    if (result.status === 'invalid') {
+    if (result.status === "invalid") {
       return c.json(
         {
           error: {
-            code: 'INVALID_CREDENTIALS',
-            message: 'Username atau password Admin salah.',
+            code: "INVALID_CREDENTIALS",
+            message: "Username atau password Admin salah.",
           },
         },
         401,
@@ -295,8 +348,8 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
 
     setCookie(c, SESSION_COOKIE_NAME, result.token, {
       httpOnly: true,
-      sameSite: 'Lax',
-      path: '/',
+      sameSite: "Lax",
+      path: "/",
       secure: config.cookieSecure,
       maxAge: config.sessionTtlHours * 3600,
     });
@@ -307,27 +360,29 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     });
   });
 
-  app.post('/api/admin/logout', requireAdminAuth(db), (c) => {
+  app.post("/api/admin/logout", requireAdminAuth(db), (c) => {
     const token = getCookie(c, SESSION_COOKIE_NAME);
     logoutSession(db, token);
-    deleteCookie(c, SESSION_COOKIE_NAME, { path: '/' });
+    deleteCookie(c, SESSION_COOKIE_NAME, { path: "/" });
     return c.json({ authenticated: false });
   });
 
-  // 8-12. Protected Admin Mutations + Revisions
   const adminRoutes = new Hono();
-  adminRoutes.use('*', requireAdminAuth(db));
+  adminRoutes.use("*", requireAdminAuth(db));
 
-  adminRoutes.get('/revisions', (c) => {
+  adminRoutes.get("/revisions", (c) => {
     return c.json({ revisions: getLatestRevisions(db, 20) });
   });
 
-  adminRoutes.post('/hotels', async (c) => {
+  adminRoutes.post("/hotels", async (c) => {
     let rawBody: unknown;
     try {
       rawBody = await c.req.json();
     } catch {
-      return c.json({ error: { code: 'INVALID_JSON', message: 'Body JSON tidak valid.' } }, 400);
+      return c.json(
+        { error: { code: "INVALID_JSON", message: "Body JSON tidak valid." } },
+        400,
+      );
     }
 
     const parsed = hotelInputSchema.safeParse(rawBody);
@@ -335,8 +390,8 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       return c.json(
         {
           error: {
-            code: 'VALIDATION_ERROR',
-            message: 'Data hotel tidak memenuhi validasi.',
+            code: "VALIDATION_ERROR",
+            message: "Data hotel tidak memenuhi validasi.",
             details: zodDetails(parsed.error.issues),
           },
         },
@@ -348,17 +403,23 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     return c.json(created, 201);
   });
 
-  adminRoutes.put('/hotels/:id', async (c) => {
-    const id = Number(c.req.param('id'));
+  adminRoutes.put("/hotels/:id", async (c) => {
+    const id = Number(c.req.param("id"));
     if (!Number.isInteger(id) || id <= 0) {
-      return c.json({ error: { code: 'INVALID_ID', message: 'ID hotel tidak valid.' } }, 400);
+      return c.json(
+        { error: { code: "INVALID_ID", message: "ID hotel tidak valid." } },
+        400,
+      );
     }
 
     let rawBody: unknown;
     try {
       rawBody = await c.req.json();
     } catch {
-      return c.json({ error: { code: 'INVALID_JSON', message: 'Body JSON tidak valid.' } }, 400);
+      return c.json(
+        { error: { code: "INVALID_JSON", message: "Body JSON tidak valid." } },
+        400,
+      );
     }
 
     const parsed = hotelInputSchema.safeParse(rawBody);
@@ -366,8 +427,8 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       return c.json(
         {
           error: {
-            code: 'VALIDATION_ERROR',
-            message: 'Data hotel tidak memenuhi validasi.',
+            code: "VALIDATION_ERROR",
+            message: "Data hotel tidak memenuhi validasi.",
             details: zodDetails(parsed.error.issues),
           },
         },
@@ -377,30 +438,42 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
 
     const updated = updateHotel(db, id, parsed.data);
     if (!updated) {
-      return c.json({ error: { code: 'NOT_FOUND', message: 'Hotel tidak ditemukan.' } }, 404);
+      return c.json(
+        { error: { code: "NOT_FOUND", message: "Hotel tidak ditemukan." } },
+        404,
+      );
     }
     return c.json(updated);
   });
 
-  adminRoutes.delete('/hotels/:id', (c) => {
-    const id = Number(c.req.param('id'));
+  adminRoutes.delete("/hotels/:id", (c) => {
+    const id = Number(c.req.param("id"));
     if (!Number.isInteger(id) || id <= 0) {
-      return c.json({ error: { code: 'INVALID_ID', message: 'ID hotel tidak valid.' } }, 400);
+      return c.json(
+        { error: { code: "INVALID_ID", message: "ID hotel tidak valid." } },
+        400,
+      );
     }
 
     const deleted = deleteHotel(db, id);
     if (!deleted) {
-      return c.json({ error: { code: 'NOT_FOUND', message: 'Hotel tidak ditemukan.' } }, 404);
+      return c.json(
+        { error: { code: "NOT_FOUND", message: "Hotel tidak ditemukan." } },
+        404,
+      );
     }
     return c.json({ deleted: true, id });
   });
 
-  adminRoutes.put('/criteria/weights', async (c) => {
+  adminRoutes.put("/criteria/weights", async (c) => {
     let rawBody: unknown;
     try {
       rawBody = await c.req.json();
     } catch {
-      return c.json({ error: { code: 'INVALID_JSON', message: 'Body JSON tidak valid.' } }, 400);
+      return c.json(
+        { error: { code: "INVALID_JSON", message: "Body JSON tidak valid." } },
+        400,
+      );
     }
 
     const parsed = weightsUpdateSchema.safeParse(rawBody);
@@ -408,8 +481,10 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       return c.json(
         {
           error: {
-            code: 'VALIDATION_ERROR',
-            message: parsed.error.issues[0]?.message ?? 'Bobot kriteria harus berjumlah tepat 100%.',
+            code: "VALIDATION_ERROR",
+            message:
+              parsed.error.issues[0]?.message ??
+              "Bobot kriteria harus berjumlah tepat 100%.",
             details: zodDetails(parsed.error.issues),
           },
         },
@@ -421,7 +496,7 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     return c.json({ activeWeights: updated });
   });
 
-  adminRoutes.post('/reset-baseline', (c) => {
+  adminRoutes.post("/reset-baseline", (c) => {
     const rev = resetCatalogToBaseline(db);
     return c.json({
       reset: true,
@@ -429,14 +504,14 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     });
   });
 
-  app.route('/api/admin', adminRoutes);
+  app.route("/api/admin", adminRoutes);
 
-  // Explicit JSON 404 for unknown /api/* routes before SPA fallback
-  app.all('/api/*', (c) => {
+  // Must stay before the SPA fallback so unknown /api/* calls return JSON rather than HTML.
+  app.all("/api/*", (c) => {
     return c.json(
       {
         error: {
-          code: 'API_NOT_FOUND',
+          code: "API_NOT_FOUND",
           message: `Endpoint API ${c.req.method} ${c.req.path} tidak ditemukan.`,
         },
       },
@@ -444,11 +519,13 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     );
   });
 
-  // Static client bundle + SPA fallback (single-port mode)
   const resolvedDistRoot = path.resolve(config.distClientDir);
-  app.get('*', (c) => {
-    const reqPath = c.req.path === '/' ? 'index.html' : c.req.path.replace(/^\/+/, '');
-    const safeRel = reqPath.split('/').filter((seg) => seg.length > 0 && seg !== '..' && seg !== '.');
+  app.get("*", (c) => {
+    const reqPath =
+      c.req.path === "/" ? "index.html" : c.req.path.replace(/^\/+/, "");
+    const safeRel = reqPath
+      .split("/")
+      .filter((seg) => seg.length > 0 && seg !== ".." && seg !== ".");
     const candidate = path.resolve(resolvedDistRoot, ...safeRel);
 
     if (
@@ -457,20 +534,23 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       fs.statSync(candidate).isFile()
     ) {
       const ext = path.extname(candidate).toLowerCase();
-      const mime = MIME_TYPES[ext] ?? 'application/octet-stream';
+      const mime = MIME_TYPES[ext] ?? "application/octet-stream";
       const bytes = fs.readFileSync(candidate);
       return new Response(bytes, {
         status: 200,
         headers: {
-          'Content-Type': mime,
-          'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable',
+          "Content-Type": mime,
+          "Cache-Control":
+            ext === ".html"
+              ? "no-cache"
+              : "public, max-age=31536000, immutable",
         },
       });
     }
 
-    const indexHtml = path.join(resolvedDistRoot, 'index.html');
+    const indexHtml = path.join(resolvedDistRoot, "index.html");
     if (fs.existsSync(indexHtml)) {
-      const html = fs.readFileSync(indexHtml, 'utf8');
+      const html = fs.readFileSync(indexHtml, "utf8");
       return c.html(html, 200);
     }
 

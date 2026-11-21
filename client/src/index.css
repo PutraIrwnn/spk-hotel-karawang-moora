@@ -1,29 +1,30 @@
 @import "tailwindcss";
 
 :root {
-  --surface-canvas: oklch(0.978 0.008 75);
-  --surface-paper: oklch(0.994 0.004 75);
-  --surface-muted: oklch(0.946 0.012 72);
-  --surface-inset: oklch(0.925 0.015 70);
+  --surface-canvas: #f8f4ec;
+  --surface-paper: #fcfbf7;
+  --surface-muted: #ede6da;
+  --surface-inset: #e2d9c8;
 
-  --ink-primary: oklch(0.22 0.024 55);
-  --ink-secondary: oklch(0.41 0.022 58);
-  --ink-muted: oklch(0.53 0.018 62);
+  --ink-primary: #1f1a16;
+  --ink-secondary: #52473e;
+  --ink-muted: #5c5147;
 
-  --brand-pine: oklch(0.38 0.085 162);
-  --brand-pine-hover: oklch(0.32 0.085 162);
-  --brand-pine-soft: oklch(0.935 0.028 162);
-  --brand-pine-border: oklch(0.81 0.052 162);
+  --brand-pine: #184d39;
+  --brand-pine-hover: #123b2b;
+  --brand-pine-soft: #e4f1eb;
+  --brand-pine-border: #5e8c79;
 
-  --accent-amber: oklch(0.62 0.128 68);
-  --accent-amber-soft: oklch(0.945 0.036 74);
+  --accent-amber: #c9882f;
+  --accent-amber-ink: #5e3b08;
+  --accent-amber-soft: #f7eccf;
 
-  --cost-terracotta: oklch(0.53 0.145 34);
-  --cost-terracotta-soft: oklch(0.945 0.032 34);
-  --cost-terracotta-border: oklch(0.84 0.06 34);
+  --cost-terracotta: #8c2d14;
+  --cost-terracotta-soft: #f9e6e0;
+  --cost-terracotta-border: #b86b55;
 
-  --border-hairline: oklch(0.875 0.014 72);
-  --border-strong: oklch(0.76 0.02 68);
+  --border-hairline: #d5cbba;
+  --border-strong: #786b5e;
 
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
 }
@@ -33,7 +34,13 @@
     color-scheme: light;
     background-color: var(--surface-canvas);
     color: var(--ink-primary);
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family:
+      "Plus Jakarta Sans",
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -49,14 +56,14 @@
   h2,
   h3,
   .font-display {
-    font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
   }
 
   button:not(:disabled),
   a[href],
   select:not(:disabled),
-  input[type='checkbox']:not(:disabled),
-  input[type='radio']:not(:disabled) {
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
     cursor: pointer;
   }
 
@@ -67,7 +74,7 @@
 }
 
 .hero-title {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: "Fraunces", Georgia, serif;
   font-size: clamp(1.65rem, 1.28rem + 1.55vw, 2.55rem);
   line-height: 1.14;
   letter-spacing: -0.02em;
@@ -75,7 +82,7 @@
 }
 
 .section-title {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: "Fraunces", Georgia, serif;
   font-size: clamp(1.2rem, 1.05rem + 0.65vw, 1.6rem);
   line-height: 1.22;
   letter-spacing: -0.015em;
@@ -89,7 +96,11 @@
 .editorial-panel {
   background-color: var(--surface-paper);
   border: 1px solid var(--border-hairline);
-  border-radius: 14px;
+  border-radius: 12px;
+}
+
+.tap-target {
+  min-height: 2.75rem;
 }
 
 .accordion-content {
@@ -101,7 +112,7 @@
     opacity 220ms var(--ease-out-quart);
 }
 
-.accordion-content[data-open='true'] {
+.accordion-content[data-open="true"] {
   grid-template-rows: 1fr;
   opacity: 1;
 }
@@ -110,7 +121,7 @@
   overflow: hidden;
 }
 
-input[type='range'].pine-slider {
+input[type="range"].pine-slider {
   accent-color: var(--brand-pine);
 }
 

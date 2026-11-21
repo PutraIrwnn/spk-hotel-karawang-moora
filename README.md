@@ -1,4 +1,4 @@
-# SPK Rekomendasi Hotel Kabupaten Karawang — Metode MOORA
+# SPK Rekomendasi Hotel Kabupaten Karawang: Metode MOORA
 
 Sistem Pendukung Keputusan (SPK) berbasis web untuk memilih hotel terbaik di Kabupaten Karawang menggunakan metode **MOORA** (*Multi-Objective Optimization on the Basis of Ratio Analysis*). Sistem ini mengimplementasikan sekaligus menyempurnakan kajian akademik **Kelompok 4 SI24A (Universitas Buana Perjuangan Karawang)** dalam [Artikel_Kelompok4_SI24A.pdf](Artikel_Kelompok4_SI24A.pdf).
 
