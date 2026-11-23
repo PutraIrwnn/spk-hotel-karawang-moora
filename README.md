@@ -38,6 +38,16 @@ start-demo.cmd
 
 Script ini otomatis memeriksa Node.js v24+, membangun `dist/client` dan `dist/server` jika belum tersedia, lalu membuka server pada `http://127.0.0.1:3001`.
 
+### Akses Publik Sementara (Tunnel Internet via Cloudflare)
+
+Untuk membagikan aplikasi ke dosen, tim, atau perangkat lain lewat internet tanpa deploy server:
+
+```bat
+start-tunnel.bat
+```
+
+Script ini memakai `cloudflared` yang terpasang di Windows, menjalankan server lokal bila belum menyala (atau memakai server `start-demo.cmd` yang sudah berjalan), lalu menampilkan tautan publik HTTPS sementara (`https://....trycloudflare.com`). Jika dibagikan ke banyak orang, Anda dapat mengganti `ADMIN_PASSWORD` dan menyetel `NODE_ENV=production` di file `.env` terlebih dahulu.
+
 ### Perintah Pengembangan & Pengujian
 
 ```powershell
