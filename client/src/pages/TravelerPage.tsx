@@ -224,7 +224,7 @@ export function TravelerPage() {
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-6">
+        <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:overscroll-y-contain lg:pr-1.5 editorial-scroll">
           <PriorityControls />
         </div>
 
