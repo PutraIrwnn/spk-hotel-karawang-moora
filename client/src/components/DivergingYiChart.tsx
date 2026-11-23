@@ -6,6 +6,7 @@ interface DivergingYiChartProps {
   selectedCode?: string | null;
   onSelectHotel?: (code: string) => void;
   title?: string;
+  compact?: boolean;
 }
 
 export function DivergingYiChart({
@@ -13,6 +14,7 @@ export function DivergingYiChart({
   selectedCode,
   onSelectHotel,
   title = 'Distribusi Nilai Optimasi MOORA (Yi = Benefit - Cost)',
+  compact = false,
 }: DivergingYiChartProps) {
   if (results.length === 0) {
     return null;
@@ -25,13 +27,14 @@ export function DivergingYiChart({
   const domainMax = Math.max(0.04, maxYi + rawSpan * 0.12);
   const domainSpan = domainMax - domainMin;
 
-  const plotLeft = 268;
-  const plotWidth = 382;
+  const svgWidth = compact ? 460 : 760;
+  const plotLeft = compact ? 186 : 268;
+  const plotWidth = compact ? 196 : 382;
   const zeroX = plotLeft + ((0 - domainMin) / domainSpan) * plotWidth;
 
-  const rowHeight = 34;
-  const topPad = 42;
-  const bottomPad = 24;
+  const rowHeight = compact ? 32 : 34;
+  const topPad = 40;
+  const bottomPad = 20;
   const svgHeight = topPad + results.length * rowHeight + bottomPad;
 
   const valueToX = (val: number) => plotLeft + ((val - domainMin) / domainSpan) * plotWidth;
@@ -39,7 +42,7 @@ export function DivergingYiChart({
   return (
     <section className="ledger-section print-avoid-break overflow-hidden">
       <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/60 px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className={`flex flex-wrap items-center justify-between gap-2 ${compact ? 'flex-col items-start' : ''}`}>
           <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">
             {title}
           </h3>
@@ -56,10 +59,10 @@ export function DivergingYiChart({
         </div>
       </div>
 
-      <div className="overflow-x-auto p-3 sm:p-4">
+      <div className={compact ? 'p-3' : 'overflow-x-auto p-3 sm:p-4'}>
         <svg
-          viewBox={`0 0 760 ${svgHeight}`}
-          className="block h-auto min-w-[640px] w-full"
+          viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+          className={compact ? 'block h-auto w-full' : 'block h-auto min-w-[640px] w-full'}
           role="img"
           aria-label="Grafik batang diverging nilai optimasi MOORA positif dan negatif"
         >
@@ -104,9 +107,10 @@ export function DivergingYiChart({
             const valX = valueToX(item.yi);
             const barX = isNegative ? valX : zeroX;
             const barW = Math.max(2, Math.abs(valX - zeroX));
+            const maxChars = compact ? 14 : 26;
             const label =
-              item.hotel.name.length > 26
-                ? `${item.hotel.name.slice(0, 24)}..`
+              item.hotel.name.length > maxChars
+                ? `${item.hotel.name.slice(0, maxChars - 2)}..`
                 : item.hotel.name;
 
             return (
@@ -135,13 +139,13 @@ export function DivergingYiChart({
                 <rect
                   x="4"
                   y={y + 2}
-                  width="752"
+                  width={svgWidth - 8}
                   height={rowHeight - 4}
                   rx="6"
                   fill={isSelected ? '#E4F1EB' : idx % 2 === 1 ? '#F8F4EC' : 'transparent'}
                 />
                 <text
-                  x="14"
+                  x="10"
                   y={barCenterY + 4}
                   fontSize="11"
                   fontWeight="700"
@@ -151,7 +155,7 @@ export function DivergingYiChart({
                   #{item.rank}
                 </text>
                 <text
-                  x="46"
+                  x={compact ? '36' : '46'}
                   y={barCenterY + 4}
                   fontSize="11"
                   fontWeight="700"
@@ -161,9 +165,9 @@ export function DivergingYiChart({
                   {item.hotel.code}
                 </text>
                 <text
-                  x="84"
+                  x={compact ? '66' : '84'}
                   y={barCenterY + 4}
-                  fontSize="11.5"
+                  fontSize={compact ? '11' : '11.5'}
                   fontWeight={isSelected ? '700' : '500'}
                   fill="#1F1A16"
                 >
@@ -181,10 +185,10 @@ export function DivergingYiChart({
                 />
 
                 <text
-                  x="744"
+                  x={svgWidth - 10}
                   y={barCenterY + 4}
                   textAnchor="end"
-                  fontSize="11.5"
+                  fontSize="11"
                   fontWeight="700"
                   fill={isNegative ? '#8C2D14' : '#184D39'}
                   style={{ fontVariantNumeric: 'tabular-nums' }}

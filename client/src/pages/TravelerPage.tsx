@@ -329,22 +329,32 @@ export function TravelerPage() {
                 </div>
               </div>
 
-              {(visualTab === "map" || visualTab === "both") && (
-                <KarawangCorridorMap
-                  results={travelerEvaluation.visibleResults}
-                  selectedCode={traveler.selectedHotelCode}
-                  onSelectHotel={(code) => setSelectedHotelCode(code)}
-                />
-              )}
+              <div
+                className={
+                  visualTab === "both"
+                    ? "grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start"
+                    : "space-y-4"
+                }
+              >
+                {(visualTab === "map" || visualTab === "both") && (
+                  <KarawangCorridorMap
+                    results={travelerEvaluation.visibleResults}
+                    selectedCode={traveler.selectedHotelCode}
+                    onSelectHotel={(code) => setSelectedHotelCode(code)}
+                    compact={visualTab === "both"}
+                  />
+                )}
 
-              {(visualTab === "chart" || visualTab === "both") && (
-                <DivergingYiChart
-                  results={travelerEvaluation.visibleResults}
-                  selectedCode={traveler.selectedHotelCode}
-                  onSelectHotel={(code) => setSelectedHotelCode(code)}
-                  title="Perbandingan Visual Skor MOORA (Yi) Hotel Terpilih"
-                />
-              )}
+                {(visualTab === "chart" || visualTab === "both") && (
+                  <DivergingYiChart
+                    results={travelerEvaluation.visibleResults}
+                    selectedCode={traveler.selectedHotelCode}
+                    onSelectHotel={(code) => setSelectedHotelCode(code)}
+                    title="Perbandingan Visual Skor MOORA (Yi)"
+                    compact={visualTab === "both"}
+                  />
+                )}
+              </div>
             </div>
           )}
 

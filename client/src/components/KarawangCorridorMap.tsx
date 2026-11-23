@@ -8,6 +8,16 @@ interface KarawangCorridorMapProps {
   results: MooraHotelResult[];
   selectedCode: string | null;
   onSelectHotel: (code: string) => void;
+  compact?: boolean;
+}
+
+interface PlacedMapPin {
+  item: MooraHotelResult;
+  anchorX: number;
+  anchorY: number;
+  displayX: number;
+  displayY: number;
+  isOutOfCorridor: boolean;
 }
 
 const TOLL_PATH_COORDS: readonly [number, number][] = [
@@ -53,13 +63,67 @@ function coordsToSvgPoints(coords: readonly [number, number][]): string {
     .join(' ');
 }
 
+function layoutMapPins(results: MooraHotelResult[]): PlacedMapPin[] {
+  const nodes: PlacedMapPin[] = results.map((item) => {
+    const pt = projectKarawangCoordToSvg(item.hotel.latitude, item.hotel.longitude);
+    return {
+      item,
+      anchorX: pt.x,
+      anchorY: pt.y,
+      displayX: pt.x,
+      displayY: pt.y,
+      isOutOfCorridor: pt.isOutOfCorridor,
+    };
+  });
+
+  // Deterministic pairwise relaxation keeps neighboring pins legible without mutating core projection.
+  const minDist = 31;
+  for (let iter = 0; iter < 18; iter++) {
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i]!;
+        const b = nodes[j]!;
+        let dx = b.displayX - a.displayX;
+        let dy = b.displayY - a.displayY;
+        let dist = Math.hypot(dx, dy);
+
+        if (dist < 0.5) {
+          const angle = ((i + j) % 6) * (Math.PI / 3);
+          dx = Math.cos(angle);
+          dy = Math.sin(angle);
+          dist = 1;
+        }
+
+        if (dist < minDist) {
+          const push = (minDist - dist) * 0.52;
+          const ux = dx / dist;
+          const uy = dy / dist;
+          a.displayX -= ux * push;
+          a.displayY -= uy * push;
+          b.displayX += ux * push;
+          b.displayY += uy * push;
+        }
+      }
+    }
+
+    for (const node of nodes) {
+      node.displayX = Math.min(750, Math.max(50, node.displayX));
+      node.displayY = Math.min(388, Math.max(48, node.displayY));
+    }
+  }
+
+  return nodes;
+}
+
 export function KarawangCorridorMap({
   results,
   selectedCode,
   onSelectHotel,
+  compact = false,
 }: KarawangCorridorMapProps) {
-  const selectedItem =
-    results.find((r) => r.hotel.code === selectedCode) ?? results[0] ?? null;
+  const placedPins = layoutMapPins(results);
+  const selectedPin =
+    placedPins.find((p) => p.item.hotel.code === selectedCode) ?? placedPins[0] ?? null;
 
   const tollBarat = projectKarawangCoordToSvg(
     TOLL_GATES['GT Karawang Barat'].latitude,
@@ -70,13 +134,7 @@ export function KarawangCorridorMap({
     TOLL_GATES['GT Karawang Timur'].longitude,
   );
 
-  const selectedProjection = selectedItem
-    ? projectKarawangCoordToSvg(selectedItem.hotel.latitude, selectedItem.hotel.longitude)
-    : null;
-
-  const hasOutOfCorridor = results.some(
-    (r) => projectKarawangCoordToSvg(r.hotel.latitude, r.hotel.longitude).isOutOfCorridor,
-  );
+  const hasOutOfCorridor = placedPins.some((p) => p.isOutOfCorridor);
 
   return (
     <section className="ledger-section overflow-hidden" aria-label="Peta skematik koridor hotel Karawang">
@@ -138,8 +196,9 @@ export function KarawangCorridorMap({
               <g key={lat}>
                 <line x1="32" y1={y} x2="768" y2={y} stroke="#E5DEC9" strokeWidth="1" strokeDasharray="3 4" />
                 <text
-                  x="38"
+                  x="762"
                   y={y - 4}
+                  textAnchor="end"
                   fontSize="9.5"
                   fontWeight="600"
                   fill="#5A4E40"
@@ -159,25 +218,41 @@ export function KarawangCorridorMap({
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <text x="58" y="132" fontSize="10" fill="#3E5860" fontWeight="700" transform="rotate(-76 58 132)">
+          <text
+            x="58"
+            y="142"
+            fontSize="10"
+            fill="#3E5860"
+            fontWeight="700"
+            transform="rotate(-76 58 142)"
+            style={{ paintOrder: 'stroke', stroke: '#FAF6EE', strokeWidth: 3.5, strokeLinejoin: 'round' }}
+          >
             Sungai Citarum
           </text>
 
-          <text x="275" y="64" fontSize="11" fill="#5A4E40" fontWeight="700" letterSpacing="0.05em">
-            PUSAT KOTA KARAWANG / TUPAREV
-          </text>
-          <text x="115" y="195" fontSize="11" fill="#5A4E40" fontWeight="700" letterSpacing="0.04em">
-            GALUH MAS · TELUKJAMBE BARAT
-          </text>
-          <text x="315" y="252" fontSize="11" fill="#5A4E40" fontWeight="700" letterSpacing="0.04em">
-            TELUKJAMBE TIMUR
-          </text>
-          <text x="530" y="388" fontSize="11" fill="#5A4E40" fontWeight="700" letterSpacing="0.04em">
-            KLARI · KOSAMBI / SURYACIPTA
-          </text>
-          <text x="56" y="388" fontSize="11" fill="#5A4E40" fontWeight="700" letterSpacing="0.04em">
-            KORIDOR KIIC · BARAT
-          </text>
+          <g
+            fontSize="10.5"
+            fill="#5A4E40"
+            fontWeight="700"
+            letterSpacing="0.04em"
+            style={{ paintOrder: 'stroke', stroke: '#FAF6EE', strokeWidth: 4, strokeLinejoin: 'round' }}
+          >
+            <text x="366" y="54">
+              PUSAT KOTA KARAWANG / TUPAREV
+            </text>
+            <text x="104" y="128">
+              GALUH MAS · TELUKJAMBE BARAT
+            </text>
+            <text x="412" y="236">
+              TELUKJAMBE TIMUR
+            </text>
+            <text x="556" y="395">
+              KLARI · KOSAMBI / SURYACIPTA
+            </text>
+            <text x="48" y="395">
+              KORIDOR KIIC · BARAT
+            </text>
+          </g>
 
           <polyline
             points={coordsToSvgPoints(ARTERIAL_BARAT_COORDS)}
@@ -212,34 +287,37 @@ export function KarawangCorridorMap({
             strokeDasharray="8 6"
             strokeLinecap="round"
           />
-          <text x="358" y="330" fontSize="10.5" fill="#5E3B08" fontWeight="700" textAnchor="middle">
-            Jalan Tol Jakarta–Cikampek (Arah Timur / Cikampek)
-          </text>
+          <g transform="translate(362, 372)">
+            <rect x="-148" y="-11" width="296" height="20" rx="4" fill="#FCFBF7" stroke="#8B6F43" strokeWidth="1" />
+            <text x="0" y="2.5" fontSize="10" fill="#5E3B08" fontWeight="700" textAnchor="middle">
+              Jalan Tol Jakarta–Cikampek (Arah Timur / Cikampek)
+            </text>
+          </g>
 
           <g transform={`translate(${tollBarat.x}, ${tollBarat.y})`}>
             <polygon points="0,-10 10,0 0,10 -10,0" fill="#E8B84B" stroke="#5E3B08" strokeWidth="1.8" />
-            <rect x="-58" y="13" width="116" height="20" rx="4" fill="#FCFBF7" stroke="#8B6F43" strokeWidth="1" />
-            <text x="0" y="26.5" fontSize="9.5" fill="#5E3B08" fontWeight="700" textAnchor="middle">
+            <rect x="-80" y="13" width="160" height="21" rx="4" fill="#FCFBF7" stroke="#8B6F43" strokeWidth="1" />
+            <text x="0" y="27" fontSize="9.5" fill="#5E3B08" fontWeight="700" textAnchor="middle">
               GT Karawang Barat · KM 47
             </text>
           </g>
 
           <g transform={`translate(${tollTimur.x}, ${tollTimur.y})`}>
             <polygon points="0,-10 10,0 0,10 -10,0" fill="#E8B84B" stroke="#5E3B08" strokeWidth="1.8" />
-            <rect x="-58" y="-34" width="116" height="20" rx="4" fill="#FCFBF7" stroke="#8B6F43" strokeWidth="1" />
-            <text x="0" y="-20.5" fontSize="9.5" fill="#5E3B08" fontWeight="700" textAnchor="middle">
+            <rect x="-80" y="-35" width="160" height="21" rx="4" fill="#FCFBF7" stroke="#8B6F43" strokeWidth="1" />
+            <text x="0" y="-21" fontSize="9.5" fill="#5E3B08" fontWeight="700" textAnchor="middle">
               GT Karawang Timur · KM 54
             </text>
           </g>
 
-          {selectedItem && selectedProjection && (
+          {selectedPin && (
             (() => {
-              const gate = TOLL_GATES[selectedItem.hotel.nearestTollGate];
+              const gate = TOLL_GATES[selectedPin.item.hotel.nearestTollGate];
               const gatePt = projectKarawangCoordToSvg(gate.latitude, gate.longitude);
               return (
                 <line
-                  x1={selectedProjection.x}
-                  y1={selectedProjection.y}
+                  x1={selectedPin.displayX}
+                  y1={selectedPin.displayY}
                   x2={gatePt.x}
                   y2={gatePt.y}
                   stroke="#184D39"
@@ -252,94 +330,111 @@ export function KarawangCorridorMap({
           )}
 
           {/* Render descending ranks first so higher priority markers layer cleanly on top. */}
-          {[...results].reverse().map((item) => {
-            const pt = projectKarawangCoordToSvg(item.hotel.latitude, item.hotel.longitude);
-            const isSelected = selectedItem?.hotel.code === item.hotel.code;
+          {[...placedPins].reverse().map((pin) => {
+            const { item, anchorX, anchorY, displayX, displayY, isOutOfCorridor } = pin;
+            const isSelected = selectedPin?.item.hotel.code === item.hotel.code;
             const isTop3 = item.rank <= 3;
+            const isDisplaced = Math.hypot(displayX - anchorX, displayY - anchorY) > 3;
 
             const fill = isSelected
               ? '#123B2B'
-              : pt.isOutOfCorridor
+              : isOutOfCorridor
                 ? '#F9E6E0'
                 : isTop3
                   ? '#184D39'
                   : '#FCFBF7';
             const stroke = isSelected
               ? '#C9882F'
-              : pt.isOutOfCorridor
+              : isOutOfCorridor
                 ? '#8C2D14'
                 : isTop3
                   ? '#123B2B'
                   : '#52473E';
-            const textFill = isSelected || (isTop3 && !pt.isOutOfCorridor)
+            const textFill = isSelected || (isTop3 && !isOutOfCorridor)
               ? '#FFFFFF'
-              : pt.isOutOfCorridor
+              : isOutOfCorridor
                 ? '#8C2D14'
                 : '#1F1A16';
 
             return (
-              <g
-                key={item.hotel.code}
-                transform={`translate(${pt.x}, ${pt.y})`}
-                onClick={() => onSelectHotel(item.hotel.code)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectHotel(item.hotel.code);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                aria-label={`Peringkat ${item.rank}: ${item.hotel.name}, skor Y ${formatDecimal4(item.yi)}`}
-                style={{ cursor: 'pointer' }}
-              >
-                <circle r="22" fill="transparent" />
-                {isSelected && (
-                  <circle
-                    r="21"
-                    fill="none"
-                    stroke="#C9882F"
-                    strokeWidth="2.4"
-                    opacity="0.85"
-                  />
+              <g key={item.hotel.code}>
+                {isDisplaced && (
+                  <g pointerEvents="none">
+                    <line
+                      x1={anchorX}
+                      y1={anchorY}
+                      x2={displayX}
+                      y2={displayY}
+                      stroke="#52473E"
+                      strokeWidth="1.2"
+                      strokeDasharray="2.5 2.5"
+                    />
+                    <circle cx={anchorX} cy={anchorY} r="2.8" fill="#52473E" />
+                  </g>
                 )}
-                {pt.isOutOfCorridor && (
-                  <circle
-                    r="17"
-                    fill="none"
-                    stroke="#8C2D14"
-                    strokeWidth="1.4"
-                    strokeDasharray="3 2.5"
-                  />
-                )}
-                <circle
-                  r={isSelected ? 15 : 13}
-                  fill={fill}
-                  stroke={stroke}
-                  strokeWidth={isSelected ? 2.6 : 1.7}
-                />
-                <text
-                  x="0"
-                  y="3.8"
-                  textAnchor="middle"
-                  fontSize="10.5"
-                  fontWeight="700"
-                  fill={textFill}
-                  style={{ fontVariantNumeric: 'tabular-nums' }}
+
+                <g
+                  transform={`translate(${displayX}, ${displayY})`}
+                  onClick={() => onSelectHotel(item.hotel.code)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectHotel(item.hotel.code);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Peringkat ${item.rank}: ${item.hotel.name}, skor Y ${formatDecimal4(item.yi)}`}
+                  style={{ cursor: 'pointer' }}
                 >
-                  #{item.rank}
-                </text>
+                  <circle r="22" fill="transparent" />
+                  {isSelected && (
+                    <circle
+                      r="20"
+                      fill="none"
+                      stroke="#C9882F"
+                      strokeWidth="2.4"
+                      opacity="0.9"
+                    />
+                  )}
+                  {isOutOfCorridor && (
+                    <circle
+                      r="17"
+                      fill="none"
+                      stroke="#8C2D14"
+                      strokeWidth="1.4"
+                      strokeDasharray="3 2.5"
+                    />
+                  )}
+                  <circle
+                    r={isSelected ? 14.5 : 12.5}
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={isSelected ? 2.5 : 1.7}
+                  />
+                  <text
+                    x="0"
+                    y="3.8"
+                    textAnchor="middle"
+                    fontSize="10"
+                    fontWeight="700"
+                    fill={textFill}
+                    style={{ fontVariantNumeric: 'tabular-nums' }}
+                  >
+                    #{item.rank}
+                  </text>
+                </g>
               </g>
             );
           })}
 
-          {selectedItem && selectedProjection && (
+          {selectedPin && (
             (() => {
-              const label = `#${selectedItem.rank} ${selectedItem.hotel.code} · ${selectedItem.hotel.name}`;
+              const label = `#${selectedPin.item.rank} ${selectedPin.item.hotel.code} · ${selectedPin.item.hotel.name}`;
               const width = Math.min(276, Math.max(154, label.length * 6.4 + 22));
-              const boxX = Math.min(764 - width, Math.max(36, selectedProjection.x - width / 2));
-              const aboveY = selectedProjection.y - 46;
-              const boxY = aboveY >= 36 ? aboveY : Math.min(372, selectedProjection.y + 22);
+              const boxX = Math.min(764 - width, Math.max(36, selectedPin.displayX - width / 2));
+              const aboveY = selectedPin.displayY - 46;
+              const boxY = aboveY >= 36 ? aboveY : Math.min(372, selectedPin.displayY + 22);
               return (
                 <g transform={`translate(${boxX}, ${boxY})`} pointerEvents="none">
                   <rect width={width} height="24" rx="6" fill="#1F1A16" opacity="0.95" />
@@ -360,11 +455,16 @@ export function KarawangCorridorMap({
         </svg>
       </div>
 
-      {selectedItem && (
+      {selectedPin && (
         (() => {
+          const selectedItem = selectedPin.item;
           const selectedVisual = getHotelVisualProfile(selectedItem.hotel);
           return (
-            <div className="flex flex-col gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              className={`flex gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-3.5 ${
+                compact ? 'flex-col items-start' : 'flex-col sm:flex-row sm:items-center sm:justify-between'
+              }`}
+            >
               <div className="flex items-center gap-3">
                 <img
                   src={selectedVisual.src}
@@ -379,7 +479,7 @@ export function KarawangCorridorMap({
                     <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
                       {selectedItem.hotel.name}
                     </span>
-                    {selectedProjection?.isOutOfCorridor && (
+                    {selectedPin.isOutOfCorridor && (
                       <span className="rounded border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--cost-terracotta)]">
                         Luar Koridor Peta Utama
                       </span>
