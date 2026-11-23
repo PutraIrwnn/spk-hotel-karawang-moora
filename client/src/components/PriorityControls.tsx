@@ -7,6 +7,7 @@ import {
 } from '@shared/rubric.ts';
 import type { FacilityKey, TollGateName } from '@shared/types.ts';
 import { useAppState } from '../context/AppStateContext.tsx';
+import { PresetVignette } from './PresetVignette.tsx';
 
 const RATE_OPTIONS: readonly { label: string; value: number | null }[] = [
   { label: 'Semua Tarif', value: null },
@@ -96,19 +97,24 @@ export function PriorityControls() {
                       : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--ink-primary)] hover:bg-[var(--surface-muted)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold">
-                      {preset.name}
-                    </span>
-                    {isActive && <Check className="h-3.5 w-3.5 text-[#F7ECCF]" aria-hidden="true" />}
+                  <div className="flex items-start gap-2.5">
+                    <PresetVignette presetId={preset.id} active={isActive} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold leading-snug">
+                          {preset.name}
+                        </span>
+                        {isActive && <Check className="h-3.5 w-3.5 shrink-0 text-[#F7ECCF]" aria-hidden="true" />}
+                      </div>
+                      <p
+                        className={`mt-0.5 line-clamp-2 text-[11px] leading-snug ${
+                          isActive ? 'text-[#E4F1EB]' : 'text-[var(--ink-muted)]'
+                        }`}
+                      >
+                        {preset.description}
+                      </p>
+                    </div>
                   </div>
-                  <p
-                    className={`mt-0.5 line-clamp-2 text-[11px] leading-snug ${
-                      isActive ? 'text-[#E4F1EB]' : 'text-[var(--ink-muted)]'
-                    }`}
-                  >
-                    {preset.description}
-                  </p>
                 </button>
               );
             })}

@@ -842,16 +842,24 @@ export function AdminPage() {
               </span>
             </div>
             <div className="num-tabular mt-2.5 grid grid-cols-5 gap-1.5 text-center">
-              {(['C1', 'C2', 'C3', 'C4', 'C5'] as const).map((code, idx) => (
-                <div key={code} className="rounded border border-[#5E8C79] bg-[#123B2B] py-1.5">
-                  <div className="text-[10px] font-semibold text-[#D1E5DC]">{code}</div>
-                  <div className="font-display text-sm font-bold text-[#FCFBF7]">{parsedPreview.matrixX[idx]}</div>
+              {(["C1", "C2", "C3", "C4", "C5"] as const).map((code, idx) => (
+                <div
+                  key={code}
+                  className="rounded border border-[#5E8C79] bg-[#123B2B] py-1.5"
+                >
+                  <div className="text-[10px] font-semibold text-[#D1E5DC]">
+                    {code}
+                  </div>
+                  <div className="font-display text-sm font-bold text-[#FCFBF7]">
+                    {parsedPreview.matrixX[idx]}
+                  </div>
                 </div>
               ))}
             </div>
             {parsedPreview.svgProj.isOutOfCorridor && (
               <p className="mt-2.5 rounded border border-[#E8B84B] bg-[#123B2B] px-2.5 py-1.5 text-[11px] font-medium text-[#F7ECCF]">
-                Catatan peta: Koordinat di luar koridor utama Karawang (pin diproyeksikan ke tepi peta dengan label khusus).
+                Catatan peta: Koordinat di luar koridor utama Karawang (pin
+                diproyeksikan ke tepi peta dengan label khusus).
               </p>
             )}
           </div>

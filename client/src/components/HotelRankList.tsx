@@ -12,6 +12,7 @@ import { formatDecimal4, formatRupiah } from '@shared/moora.ts';
 import { CRITERIA_DEFINITIONS, FACILITY_CATALOG } from '@shared/rubric.ts';
 import type { MooraHotelResult } from '@shared/types.ts';
 import { useAppState } from '../context/AppStateContext.tsx';
+import { getHotelVisualProfile } from '../lib/hotelVisuals.ts';
 
 function renderDeltaBadge(delta: number | null) {
   if (delta === null || delta === 0) {
@@ -120,6 +121,7 @@ export function HotelRankList({
           const benefitPct = Math.min(100, Math.round((item.benefitSum / maxComponentSum) * 100));
           const costPct = Math.min(100, Math.round((item.costSum / maxComponentSum) * 100));
           const rankLabel = String(item.rank).padStart(2, '0');
+          const visual = getHotelVisualProfile(item.hotel);
 
           return (
             <article
@@ -136,10 +138,10 @@ export function HotelRankList({
                 <button
                   type="button"
                   onClick={() => onSelectHotel(item.hotel.code)}
-                  className="min-h-11 flex flex-1 items-start gap-4 rounded-md text-left"
+                  className="min-h-11 flex flex-1 items-start gap-3 rounded-md text-left sm:gap-4"
                 >
                   <span
-                    className={`num-tabular font-display w-9 shrink-0 pt-0.5 text-2xl font-bold leading-none ${
+                    className={`num-tabular font-display w-8 shrink-0 pt-0.5 text-2xl font-bold leading-none sm:w-9 ${
                       isTop1
                         ? 'text-[var(--brand-pine)]'
                         : item.rank <= 3
@@ -149,6 +151,13 @@ export function HotelRankList({
                   >
                     {rankLabel}
                   </span>
+
+                  <img
+                    src={visual.src}
+                    alt={visual.alt}
+                    loading="lazy"
+                    className="h-14 w-20 shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--surface-canvas)] object-cover sm:h-20 sm:w-28"
+                  />
 
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

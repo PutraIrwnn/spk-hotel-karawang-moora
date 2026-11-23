@@ -1,35 +1,40 @@
-import { useMemo, useState } from 'react';
-import {
-  ChevronDown,
-  Download,
-  Printer,
-} from 'lucide-react';
+import { useMemo, useState } from "react";
+import { ChevronDown, Download, Printer } from "lucide-react";
 import {
   applyWeightPctsToCriteria,
   computeMoora,
   formatDecimal4,
   formatRupiah,
-} from '@shared/moora.ts';
+} from "@shared/moora.ts";
 import {
   CONVERSION_RUBRIC,
   CRITERIA_DEFINITIONS,
   FACILITY_CATALOG,
-} from '@shared/rubric.ts';
-import type { AuditSource, HotelRecord } from '@shared/types.ts';
-import { DivergingYiChart } from '../components/DivergingYiChart.tsx';
-import { useAppState } from '../context/AppStateContext.tsx';
-import { buildCsvExportUrl } from '../lib/api.ts';
+} from "@shared/rubric.ts";
+import type { AuditSource, HotelRecord } from "@shared/types.ts";
+import { DivergingYiChart } from "../components/DivergingYiChart.tsx";
+import { useAppState } from "../context/AppStateContext.tsx";
+import { buildCsvExportUrl } from "../lib/api.ts";
 
-type CsvSectionOption = 'all' | 'ranking' | 'matrix_x' | 'matrix_norm' | 'matrix_weighted';
+type CsvSectionOption =
+  | "all"
+  | "ranking"
+  | "matrix_x"
+  | "matrix_norm"
+  | "matrix_weighted";
 
-function formatRawCriterionValue(hotel: HotelRecord, facilityIdx: number, colIndex: number): string {
+function formatRawCriterionValue(
+  hotel: HotelRecord,
+  facilityIdx: number,
+  colIndex: number,
+): string {
   switch (colIndex) {
     case 0:
       return formatRupiah(hotel.roomRateIdr);
     case 1:
-      return `${hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km`;
+      return `${hotel.tollDistanceKm.toFixed(1).replace(".", ",")} km`;
     case 2:
-      return `${hotel.reviewRating.toFixed(1).replace('.', ',')} / 5,0`;
+      return `${hotel.reviewRating.toFixed(1).replace(".", ",")} / 5,0`;
     case 3:
       return `Indeks ${facilityIdx}/100`;
     case 4:
@@ -40,24 +45,30 @@ function formatRawCriterionValue(hotel: HotelRecord, facilityIdx: number, colInd
 
 export function AuditPage() {
   const { bootstrap, travelerEvaluation } = useAppState();
-  const [source, setSource] = useState<AuditSource>('active');
-  const [delimiter, setDelimiter] = useState<'comma' | 'semicolon'>('comma');
-  const [csvSection, setCsvSection] = useState<CsvSectionOption>('all');
+  const [source, setSource] = useState<AuditSource>("active");
+  const [delimiter, setDelimiter] = useState<"comma" | "semicolon">("comma");
+  const [csvSection, setCsvSection] = useState<CsvSectionOption>("all");
   const [showMethodology, setShowMethodology] = useState(false);
   const [showRubric, setShowRubric] = useState(false);
 
   const customPcts = travelerEvaluation?.integerPcts ?? [25, 20, 15, 25, 15];
-  const customWeightsParam = customPcts.join(',');
+  const customWeightsParam = customPcts.join(",");
 
   const auditData = useMemo(() => {
     if (!bootstrap) return null;
 
-    if (source === 'baseline') {
-      return computeMoora(bootstrap.paperBaselineHotels, bootstrap.paperDefaultWeights);
+    if (source === "baseline") {
+      return computeMoora(
+        bootstrap.paperBaselineHotels,
+        bootstrap.paperDefaultWeights,
+      );
     }
 
-    if (source === 'custom') {
-      const customCriteria = applyWeightPctsToCriteria(bootstrap.activeWeights, customPcts);
+    if (source === "custom") {
+      const customCriteria = applyWeightPctsToCriteria(
+        bootstrap.activeWeights,
+        customPcts,
+      );
       return computeMoora(bootstrap.hotels, customCriteria);
     }
 
@@ -70,22 +81,22 @@ export function AuditPage() {
 
   // Matrix tables index rows numerically (A1..A10) while the optimization table orders by Y_i rank.
   const byCodeResults = [...auditData.results].sort((a, b) =>
-    a.hotel.code.localeCompare(b.hotel.code, 'en', { numeric: true }),
+    a.hotel.code.localeCompare(b.hotel.code, "en", { numeric: true }),
   );
 
   const csvUrl = buildCsvExportUrl({
     delimiter,
     section: csvSection,
     source,
-    weightsParam: source === 'custom' ? customWeightsParam : undefined,
+    weightsParam: source === "custom" ? customWeightsParam : undefined,
   });
 
   const sourceTitle =
-    source === 'baseline'
-      ? 'Baseline Artikel Penelitian (A1–A10 · Bobot 25/20/15/25/15%)'
-      : source === 'custom'
-        ? `Simulasi Bobot Wisatawan (${customPcts.join(' / ')}%) pada Data Aktif`
-        : `Data & Bobot Aktif Sistem (${auditData.criteria.map((c) => c.weightPct).join(' / ')}%)`;
+    source === "baseline"
+      ? "Baseline Artikel Penelitian (A1–A10 · Bobot 25/20/15/25/15%)"
+      : source === "custom"
+        ? `Simulasi Bobot Wisatawan (${customPcts.join(" / ")}%) pada Data Aktif`
+        : `Data & Bobot Aktif Sistem (${auditData.criteria.map((c) => c.weightPct).join(" / ")}%)`;
 
   return (
     <div className="space-y-6">
@@ -93,15 +104,19 @@ export function AuditPage() {
         <div className="flex items-start justify-between">
           <div>
             <h1 className="font-display text-xl font-bold text-stone-900">
-              Laporan Audit Perhitungan Metode MOORA: SPK Hotel Kabupaten Karawang
+              Laporan Audit Perhitungan Metode MOORA: SPK Hotel Kabupaten
+              Karawang
             </h1>
             <p className="text-xs text-stone-700 mt-0.5">
-              Sumber Data: {sourceTitle} · Jumlah Alternatif: {auditData.results.length} Hotel
+              Sumber Data: {sourceTitle} · Jumlah Alternatif:{" "}
+              {auditData.results.length} Hotel
             </p>
           </div>
           <div className="text-right text-xs text-stone-600 num-tabular">
-            <div>Dicetak: {new Date().toLocaleDateString('id-ID')}</div>
-            {bootstrap.latestRevision && <div>Rev #{bootstrap.latestRevision.revId}</div>}
+            <div>Dicetak: {new Date().toLocaleDateString("id-ID")}</div>
+            {bootstrap.latestRevision && (
+              <div>Rev #{bootstrap.latestRevision.revId}</div>
+            )}
           </div>
         </div>
       </div>
@@ -116,19 +131,26 @@ export function AuditPage() {
               Inspeksi Lengkap Matriks X, R, V, dan Y<sub>i</sub>
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-              Verifikasi setiap tahapan normalisasi vektor, pembobotan kriteria Cost/Benefit, pembagi akar kuadrat, hingga ekspor CSV yang aman dari formula injection dan siap cetak A4 lanskap.
+              Verifikasi setiap tahapan normalisasi vektor, pembobotan kriteria
+              Cost/Benefit, pembagi akar kuadrat, hingga ekspor CSV yang aman
+              dari formula injection dan siap cetak A4 lanskap.
             </p>
           </div>
 
           <div className="flex flex-col gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] p-4 sm:min-w-[340px]">
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="audit-csv-section" className="text-[11px] font-semibold text-[var(--ink-secondary)]">
+              <label
+                htmlFor="audit-csv-section"
+                className="text-[11px] font-semibold text-[var(--ink-secondary)]"
+              >
                 Bagian CSV:
               </label>
               <select
                 id="audit-csv-section"
                 value={csvSection}
-                onChange={(e) => setCsvSection(e.target.value as CsvSectionOption)}
+                onChange={(e) =>
+                  setCsvSection(e.target.value as CsvSectionOption)
+                }
                 className="min-h-11 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
               >
                 <option value="all">Semua Bagian (Lengkap)</option>
@@ -140,17 +162,26 @@ export function AuditPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor="audit-csv-delimiter" className="text-[11px] font-semibold text-[var(--ink-secondary)]">
+              <label
+                htmlFor="audit-csv-delimiter"
+                className="text-[11px] font-semibold text-[var(--ink-secondary)]"
+              >
                 Pemisah Kolom:
               </label>
               <select
                 id="audit-csv-delimiter"
                 value={delimiter}
-                onChange={(e) => setDelimiter(e.target.value as 'comma' | 'semicolon')}
+                onChange={(e) =>
+                  setDelimiter(e.target.value as "comma" | "semicolon")
+                }
                 className="min-h-11 flex-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-2.5 py-2 text-xs text-[var(--ink-primary)]"
               >
-                <option value="comma">Koma ( , ) · Standar Internasional</option>
-                <option value="semicolon">Titik Koma ( ; ) · Excel Indonesia</option>
+                <option value="comma">
+                  Koma ( , ) · Standar Internasional
+                </option>
+                <option value="semicolon">
+                  Titik Koma ( ; ) · Excel Indonesia
+                </option>
               </select>
             </div>
 
@@ -176,20 +207,22 @@ export function AuditPage() {
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-4">
-          <span className="mr-1 text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">Sumber Audit:</span>
+          <span className="mr-1 text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+            Sumber Audit:
+          </span>
           {(
             [
               {
-                key: 'active',
-                label: 'Data & Bobot Aktif Sistem',
+                key: "active",
+                label: "Data & Bobot Aktif Sistem",
               },
               {
-                key: 'baseline',
-                label: 'Baseline Artikel (A1–A10 · 25/20/15/25/15)',
+                key: "baseline",
+                label: "Baseline Artikel (A1–A10 · 25/20/15/25/15)",
               },
               {
-                key: 'custom',
-                label: `Simulasi Slider Wisatawan (${customPcts.join('/')}%)`,
+                key: "custom",
+                label: `Simulasi Slider Wisatawan (${customPcts.join("/")}%)`,
               },
             ] as const
           ).map((opt) => {
@@ -201,8 +234,8 @@ export function AuditPage() {
                 onClick={() => setSource(opt.key)}
                 className={`min-h-11 rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors ${
                   active
-                    ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--surface-paper)]'
-                    : 'border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]'
+                    ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--surface-paper)]"
+                    : "border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
                 }`}
               >
                 {opt.label}
@@ -224,7 +257,7 @@ export function AuditPage() {
           </span>
           <ChevronDown
             className={`h-4 w-4 text-[var(--ink-secondary)] transition-transform duration-200 ${
-              showMethodology ? 'rotate-180' : ''
+              showMethodology ? "rotate-180" : ""
             }`}
             aria-hidden="true"
           />
@@ -239,20 +272,27 @@ export function AuditPage() {
                 </h3>
                 <ol className="list-decimal space-y-1.5 pl-4 leading-relaxed">
                   <li>
-                    <strong>Matriks Keputusan (X):</strong> tiap alternatif <em>i</em> dinilai pada kriteria <em>C1–C5</em> (skala 1–5 sesuai Tabel 3).
+                    <strong>Matriks Keputusan (X):</strong> tiap alternatif{" "}
+                    <em>i</em> dinilai pada kriteria <em>C1–C5</em> (skala 1–5
+                    sesuai Tabel 3).
                   </li>
                   <li>
-                    <strong>Normalisasi Vektor (R):</strong> pembagi kriteria <em>j</em> adalah{' '}
-                    <code>&radic;(&Sigma; x_ij&sup2;)</code>, lalu{' '}
-                    <code>r_ij = x_ij / pembagi_j</code>.
+                    <strong>Normalisasi Vektor (R):</strong> pembagi kriteria{" "}
+                    <em>j</em> adalah <code>&radic;(&Sigma; x_ij&sup2;)</code>,
+                    lalu <code>r_ij = x_ij / pembagi_j</code>.
                   </li>
                   <li>
-                    <strong>Matriks Terbobot (V):</strong>{' '}
+                    <strong>Matriks Terbobot (V):</strong>{" "}
                     <code>v_ij = (W_j / 100) &times; r_ij</code>.
                   </li>
                   <li>
-                    <strong>Nilai Optimasi (Y<sub>i</sub>):</strong>{' '}
-                    <code>Y_i = (v_C3 + v_C4 + v_C5) &minus; (v_C1 + v_C2)</code>. Nilai tertinggi menempati peringkat #1.
+                    <strong>
+                      Nilai Optimasi (Y<sub>i</sub>):
+                    </strong>{" "}
+                    <code>
+                      Y_i = (v_C3 + v_C4 + v_C5) &minus; (v_C1 + v_C2)
+                    </code>
+                    . Nilai tertinggi menempati peringkat #1.
                   </li>
                 </ol>
               </div>
@@ -278,11 +318,13 @@ export function AuditPage() {
           <h2 className="font-display text-base font-semibold text-[#FCFBF7]">
             Ringkasan Bobot &amp; Pembagi Vektor Normalisasi ({sourceTitle})
           </h2>
-          <span className="text-[11px] text-[#E4F1EB]">{auditData.precisionNote}</span>
+          <span className="text-[11px] text-[#E4F1EB]">
+            {auditData.precisionNote}
+          </span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {auditData.criteria.map((c, idx) => {
-            const isCost = c.attrType === 'cost';
+            const isCost = c.attrType === "cost";
             return (
               <div
                 key={c.code}
@@ -293,8 +335,8 @@ export function AuditPage() {
                   <span
                     className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                       isCost
-                        ? 'bg-[#8C2D14] text-[#FCFBF7]'
-                        : 'bg-[#E4F1EB] text-[#184D39]'
+                        ? "bg-[#8C2D14] text-[#FCFBF7]"
+                        : "bg-[#E4F1EB] text-[#184D39]"
                     }`}
                   >
                     {c.attrType}
@@ -307,8 +349,12 @@ export function AuditPage() {
                   <span className="font-display text-lg font-bold text-[#FCFBF7]">
                     {c.weightPct}%
                   </span>
-                  <span className="text-[11px] text-[#D1E5DC]" title="Pembagi vektor akar kuadrat">
-                    &radic;&Sigma;: {formatDecimal4(auditData.divisors[idx] ?? 0)}
+                  <span
+                    className="text-[11px] text-[#D1E5DC]"
+                    title="Pembagi vektor akar kuadrat"
+                  >
+                    &radic;&Sigma;:{" "}
+                    {formatDecimal4(auditData.divisors[idx] ?? 0)}
                   </span>
                 </div>
               </div>
@@ -320,10 +366,12 @@ export function AuditPage() {
       <section className="ledger-section print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
-            1. Matriks Keputusan (X) &amp; Pembagi Vektor (&radic;&Sigma;x<sub>ij</sub>&sup2;)
+            1. Matriks Keputusan (X) &amp; Pembagi Vektor (&radic;&Sigma;x
+            <sub>ij</sub>&sup2;)
           </h2>
           <p className="text-xs text-[var(--ink-secondary)]">
-            Skala rubrik 1–5 hasil konversi dari data mentah masing-masing hotel.
+            Skala rubrik 1–5 hasil konversi dari data mentah masing-masing
+            hotel.
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -333,15 +381,21 @@ export function AuditPage() {
                 <th className="px-4 py-2.5 font-semibold">Kode</th>
                 <th className="px-4 py-2.5 font-semibold">Nama Hotel</th>
                 {auditData.criteria.map((c) => (
-                  <th key={c.code} className="px-3 py-2.5 text-right font-semibold">
-                    {c.code} ({c.attrType === 'cost' ? 'Cost' : 'Ben'})
+                  <th
+                    key={c.code}
+                    className="px-3 py-2.5 text-right font-semibold"
+                  >
+                    {c.code} ({c.attrType === "cost" ? "Cost" : "Ben"})
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-hairline)]/70">
               {byCodeResults.map((row) => (
-                <tr key={row.hotel.code} className="hover:bg-[var(--surface-canvas)]/60">
+                <tr
+                  key={row.hotel.code}
+                  className="hover:bg-[var(--surface-canvas)]/60"
+                >
                   <td className="num-tabular px-4 py-2 font-bold text-[var(--ink-primary)]">
                     {row.hotel.code}
                   </td>
@@ -350,9 +404,15 @@ export function AuditPage() {
                   </td>
                   {row.matrixX.map((val, idx) => (
                     <td key={idx} className="num-tabular px-3 py-2 text-right">
-                      <span className="block font-bold text-[var(--ink-primary)]">{val}</span>
+                      <span className="block font-bold text-[var(--ink-primary)]">
+                        {val}
+                      </span>
                       <span className="block text-[10px] text-[var(--ink-muted)]">
-                        {formatRawCriterionValue(row.hotel, row.facilityIndex, idx)}
+                        {formatRawCriterionValue(
+                          row.hotel,
+                          row.facilityIndex,
+                          idx,
+                        )}
                       </span>
                     </td>
                   ))}
@@ -361,11 +421,17 @@ export function AuditPage() {
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-[var(--border-strong)] bg-[var(--surface-muted)]/60 font-semibold">
-                <td colSpan={2} className="px-4 py-2.5 text-[var(--ink-primary)]">
+                <td
+                  colSpan={2}
+                  className="px-4 py-2.5 text-[var(--ink-primary)]"
+                >
                   Pembagi Vektor &radic;(&Sigma; x<sub>ij</sub>&sup2;)
                 </td>
                 {auditData.divisors.map((d, idx) => (
-                  <td key={idx} className="num-tabular px-3 py-2.5 text-right text-[var(--brand-pine)]">
+                  <td
+                    key={idx}
+                    className="num-tabular px-3 py-2.5 text-right text-[var(--brand-pine)]"
+                  >
                     {formatDecimal4(d)}
                   </td>
                 ))}
@@ -381,7 +447,8 @@ export function AuditPage() {
             2. Matriks Normalisasi Vektor (R)
           </h2>
           <p className="text-xs text-[var(--ink-secondary)]">
-            Nilai r<sub>ij</sub> = x<sub>ij</sub> / Pembagi<sub>j</sub> (presisi internal IEEE-754, ditampilkan 4 desimal).
+            Nilai r<sub>ij</sub> = x<sub>ij</sub> / Pembagi<sub>j</sub> (presisi
+            internal IEEE-754, ditampilkan 4 desimal).
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -391,7 +458,10 @@ export function AuditPage() {
                 <th className="px-4 py-2.5 font-semibold">Kode</th>
                 <th className="px-4 py-2.5 font-semibold">Nama Hotel</th>
                 {auditData.criteria.map((c) => (
-                  <th key={c.code} className="px-3 py-2.5 text-right font-semibold">
+                  <th
+                    key={c.code}
+                    className="px-3 py-2.5 text-right font-semibold"
+                  >
                     R ({c.code})
                   </th>
                 ))}
@@ -399,7 +469,10 @@ export function AuditPage() {
             </thead>
             <tbody className="num-tabular divide-y divide-[var(--border-hairline)]/70">
               {byCodeResults.map((row) => (
-                <tr key={row.hotel.code} className="hover:bg-[var(--surface-canvas)]/60">
+                <tr
+                  key={row.hotel.code}
+                  className="hover:bg-[var(--surface-canvas)]/60"
+                >
                   <td className="px-4 py-2 font-bold text-[var(--ink-primary)]">
                     {row.hotel.code}
                   </td>
@@ -407,7 +480,10 @@ export function AuditPage() {
                     {row.hotel.name}
                   </td>
                   {row.normalizedX.map((val, idx) => (
-                    <td key={idx} className="px-3 py-2 text-right text-[var(--ink-secondary)]">
+                    <td
+                      key={idx}
+                      className="px-3 py-2 text-right text-[var(--ink-secondary)]"
+                    >
                       {formatDecimal4(val)}
                     </td>
                   ))}
@@ -421,10 +497,12 @@ export function AuditPage() {
       <section className="ledger-section print-avoid-break overflow-hidden">
         <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/45 px-5 py-3">
           <h2 className="font-display text-base font-semibold text-[var(--ink-primary)]">
-            3. Matriks Ternormalisasi Terbobot (V = w<sub>j</sub> &times; r<sub>ij</sub>)
+            3. Matriks Ternormalisasi Terbobot (V = w<sub>j</sub> &times; r
+            <sub>ij</sub>)
           </h2>
           <p className="text-xs text-[var(--ink-secondary)]">
-            Kolom C1–C2 merupakan unsur pengurang (Cost); kolom C3–C5 merupakan unsur penambah (Benefit).
+            Kolom C1–C2 merupakan unsur pengurang (Cost); kolom C3–C5 merupakan
+            unsur penambah (Benefit).
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -437,9 +515,9 @@ export function AuditPage() {
                   <th
                     key={c.code}
                     className={`px-3 py-2.5 text-right font-semibold ${
-                      c.attrType === 'cost'
-                        ? 'text-[var(--cost-terracotta)]'
-                        : 'text-[var(--brand-pine)]'
+                      c.attrType === "cost"
+                        ? "text-[var(--cost-terracotta)]"
+                        : "text-[var(--brand-pine)]"
                     }`}
                   >
                     V ({c.code} · {c.weightPct}%)
@@ -449,7 +527,10 @@ export function AuditPage() {
             </thead>
             <tbody className="num-tabular divide-y divide-[var(--border-hairline)]/70">
               {byCodeResults.map((row) => (
-                <tr key={row.hotel.code} className="hover:bg-[var(--surface-canvas)]/60">
+                <tr
+                  key={row.hotel.code}
+                  className="hover:bg-[var(--surface-canvas)]/60"
+                >
                   <td className="px-4 py-2 font-bold text-[var(--ink-primary)]">
                     {row.hotel.code}
                   </td>
@@ -457,7 +538,10 @@ export function AuditPage() {
                     {row.hotel.name}
                   </td>
                   {row.weightedV.map((val, idx) => (
-                    <td key={idx} className="px-3 py-2 text-right font-medium text-[var(--ink-primary)]">
+                    <td
+                      key={idx}
+                      className="px-3 py-2 text-right font-medium text-[var(--ink-primary)]"
+                    >
                       {formatDecimal4(val)}
                     </td>
                   ))}
@@ -474,7 +558,9 @@ export function AuditPage() {
             4. Nilai Optimasi (Y<sub>i</sub>) &amp; Peringkat Akhir
           </h2>
           <p className="text-xs text-[var(--ink-secondary)]">
-            Diurutkan berdasarkan Y<sub>i</sub> terbesar; jika terjadi seri, tie-breaker menggunakan rating ulasan tertinggi, tarif termurah, lalu kode hotel.
+            Diurutkan berdasarkan Y<sub>i</sub> terbesar; jika terjadi seri,
+            tie-breaker menggunakan rating ulasan tertinggi, tarif termurah,
+            lalu kode hotel.
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -500,7 +586,11 @@ export function AuditPage() {
               {auditData.results.map((row) => (
                 <tr
                   key={row.hotel.code}
-                  className={row.rank <= 3 ? 'bg-[var(--brand-pine-soft)]/25' : 'hover:bg-[var(--surface-canvas)]/60'}
+                  className={
+                    row.rank <= 3
+                      ? "bg-[var(--brand-pine-soft)]/25"
+                      : "hover:bg-[var(--surface-canvas)]/60"
+                  }
                 >
                   <td className="px-4 py-2.5 font-bold text-[var(--ink-primary)]">
                     #{row.rank}
@@ -527,10 +617,12 @@ export function AuditPage() {
                   </td>
                   <td
                     className={`px-4 py-2.5 text-right font-bold ${
-                      row.yi < 0 ? 'text-[var(--cost-terracotta)]' : 'text-[var(--brand-pine)]'
+                      row.yi < 0
+                        ? "text-[var(--cost-terracotta)]"
+                        : "text-[var(--brand-pine)]"
                     }`}
                   >
-                    {row.yi > 0 ? '+' : ''}
+                    {row.yi > 0 ? "+" : ""}
                     {formatDecimal4(row.yi)}
                   </td>
                 </tr>
@@ -553,11 +645,12 @@ export function AuditPage() {
           className="min-h-11 flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-[var(--surface-canvas)]"
         >
           <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
-            Referensi Rubrik Konversi Skala 1–5 (Tabel 3 Kontigu) &amp; Katalog Fasilitas 100 Poin
+            Referensi Rubrik Konversi Skala 1–5 (Tabel 3 Kontigu) &amp; Katalog
+            Fasilitas 100 Poin
           </span>
           <ChevronDown
             className={`h-4 w-4 text-[var(--ink-secondary)] transition-transform duration-200 ${
-              showRubric ? 'rotate-180' : ''
+              showRubric ? "rotate-180" : ""
             }`}
             aria-hidden="true"
           />
@@ -574,7 +667,9 @@ export function AuditPage() {
                       <th className="px-3 py-2 font-semibold">Rentang Nilai</th>
                       <th className="px-3 py-2 font-semibold">Kategori</th>
                       <th className="px-3 py-2 font-semibold">Indeks</th>
-                      <th className="pl-3 py-2 text-right font-semibold">Skala X</th>
+                      <th className="pl-3 py-2 text-right font-semibold">
+                        Skala X
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-hairline)]/60">
@@ -583,9 +678,15 @@ export function AuditPage() {
                         <td className="py-1.5 pr-3 font-medium text-[var(--ink-primary)]">
                           {row.criterionCode} · {row.criterionName}
                         </td>
-                        <td className="px-3 py-1.5 text-[var(--ink-secondary)]">{row.rangeLabel}</td>
-                        <td className="px-3 py-1.5 text-[var(--ink-secondary)]">{row.categoryLabel}</td>
-                        <td className="num-tabular px-3 py-1.5 text-[var(--ink-muted)]">{row.indexLabel}</td>
+                        <td className="px-3 py-1.5 text-[var(--ink-secondary)]">
+                          {row.rangeLabel}
+                        </td>
+                        <td className="px-3 py-1.5 text-[var(--ink-secondary)]">
+                          {row.categoryLabel}
+                        </td>
+                        <td className="num-tabular px-3 py-1.5 text-[var(--ink-muted)]">
+                          {row.indexLabel}
+                        </td>
                         <td className="num-tabular pl-3 py-1.5 text-right font-bold text-[var(--brand-pine)]">
                           {row.scaleValue}
                         </td>
@@ -606,12 +707,16 @@ export function AuditPage() {
                       className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-2.5 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-[var(--ink-primary)]">{item.label}</span>
+                        <span className="font-semibold text-[var(--ink-primary)]">
+                          {item.label}
+                        </span>
                         <span className="num-tabular font-bold text-[var(--brand-pine)]">
                           +{item.points}
                         </span>
                       </div>
-                      <p className="mt-1 text-[11px] text-[var(--ink-muted)]">{item.description}</p>
+                      <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                        {item.description}
+                      </p>
                     </div>
                   ))}
                 </div>

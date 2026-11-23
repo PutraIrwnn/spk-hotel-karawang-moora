@@ -1,30 +1,28 @@
-import { useState } from 'react';
-import { AlertCircle, ArrowRightLeft, Info } from 'lucide-react';
-import { formatDecimal4, formatRupiah } from '@shared/moora.ts';
-import { CRITERIA_DEFINITIONS } from '@shared/rubric.ts';
-import { DivergingYiChart } from '../components/DivergingYiChart.tsx';
-import { HotelRankList } from '../components/HotelRankList.tsx';
-import { KarawangCorridorMap } from '../components/KarawangCorridorMap.tsx';
-import { PriorityControls } from '../components/PriorityControls.tsx';
-import { useAppState } from '../context/AppStateContext.tsx';
+import { useState } from "react";
+import { AlertCircle, ArrowRightLeft, Info } from "lucide-react";
+import { formatDecimal4, formatRupiah } from "@shared/moora.ts";
+import { CRITERIA_DEFINITIONS } from "@shared/rubric.ts";
+import { DivergingYiChart } from "../components/DivergingYiChart.tsx";
+import { HotelRankList } from "../components/HotelRankList.tsx";
+import { KarawangCorridorMap } from "../components/KarawangCorridorMap.tsx";
+import { PriorityControls } from "../components/PriorityControls.tsx";
+import { useAppState } from "../context/AppStateContext.tsx";
+import { CORRIDOR_HERO_VISUAL, getHotelVisualProfile } from "../lib/hotelVisuals.ts";
 
-type VisualStageTab = 'map' | 'chart' | 'both';
+type VisualStageTab = "map" | "chart" | "both";
 
 export function TravelerPage() {
-  const {
-    traveler,
-    travelerEvaluation,
-    setSelectedHotelCode,
-    navigate,
-  } = useAppState();
+  const { traveler, travelerEvaluation, setSelectedHotelCode, navigate } =
+    useAppState();
 
-  const [visualTab, setVisualTab] = useState<VisualStageTab>('map');
+  const [visualTab, setVisualTab] = useState<VisualStageTab>("map");
 
   if (!travelerEvaluation) {
     return null;
   }
 
   const topWinner = travelerEvaluation.visibleResults[0] ?? null;
+  const winnerVisual = topWinner ? getHotelVisualProfile(topWinner.hotel) : null;
 
   return (
     <div className="space-y-8">
@@ -39,8 +37,22 @@ export function TravelerPage() {
               Temukan Hotel Karawang Terbaik Sesuai Prioritas Anda
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-              Evaluasi objektif berdasarkan tarif kamar, akses Gerbang Tol Karawang Barat &amp; Timur, rating ulasan, indeks fasilitas 100 poin, dan kelas bintang menggunakan normalisasi vektor <strong>MOORA</strong>.
+              Evaluasi objektif berdasarkan tarif kamar, akses Gerbang Tol
+              Karawang Barat &amp; Timur, rating ulasan, indeks fasilitas 100
+              poin, dan kelas bintang menggunakan normalisasi vektor{" "}
+              <strong>MOORA</strong>.
             </p>
+
+            <figure className="mt-4">
+              <img
+                src={CORRIDOR_HERO_VISUAL.src}
+                alt={CORRIDOR_HERO_VISUAL.alt}
+                className="aspect-[16/5] w-full rounded border border-[var(--border-strong)] bg-[var(--surface-canvas)] object-cover object-center sm:aspect-[16/4.6]"
+              />
+              <figcaption className="mt-1.5 text-[11px] font-medium text-[var(--ink-secondary)]">
+                {CORRIDOR_HERO_VISUAL.caption}
+              </figcaption>
+            </figure>
           </div>
 
           <div className="mt-6">
@@ -53,21 +65,21 @@ export function TravelerPage() {
             <div
               className="flex h-3.5 w-full overflow-hidden rounded-sm border border-[var(--border-strong)] bg-[var(--surface-muted)]"
               role="img"
-              aria-label={`Komposisi bobot saat ini: ${CRITERIA_DEFINITIONS.map((c, i) => `${c.code} ${travelerEvaluation.integerPcts[i]}%`).join(', ')}`}
+              aria-label={`Komposisi bobot saat ini: ${CRITERIA_DEFINITIONS.map((c, i) => `${c.code} ${travelerEvaluation.integerPcts[i]}%`).join(", ")}`}
             >
               {CRITERIA_DEFINITIONS.map((crit, idx) => {
                 const pct = travelerEvaluation.integerPcts[idx] ?? 0;
                 if (pct <= 0) return null;
-                const isCost = crit.attrType === 'cost';
+                const isCost = crit.attrType === "cost";
                 const bg = isCost
                   ? idx === 0
-                    ? '#8C2D14'
-                    : '#B85A3F'
+                    ? "#8C2D14"
+                    : "#B85A3F"
                   : idx === 2
-                    ? '#2E6B53'
+                    ? "#2E6B53"
                     : idx === 3
-                      ? '#184D39'
-                      : '#497F69';
+                      ? "#184D39"
+                      : "#497F69";
                 return (
                   <div
                     key={crit.code}
@@ -80,12 +92,15 @@ export function TravelerPage() {
             </div>
             <div className="num-tabular mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--ink-secondary)]">
               {CRITERIA_DEFINITIONS.map((crit, idx) => (
-                <span key={crit.code} className="inline-flex items-center gap-1">
+                <span
+                  key={crit.code}
+                  className="inline-flex items-center gap-1"
+                >
                   <strong
                     className={
-                      crit.attrType === 'cost'
-                        ? 'text-[var(--cost-terracotta)]'
-                        : 'text-[var(--brand-pine)]'
+                      crit.attrType === "cost"
+                        ? "text-[var(--cost-terracotta)]"
+                        : "text-[var(--brand-pine)]"
                     }
                   >
                     {crit.code}
@@ -118,40 +133,67 @@ export function TravelerPage() {
                     {topWinner.hotel.name}
                   </h2>
                   <span className="num-tabular font-display text-2xl font-bold text-[#F7ECCF]">
-                    {topWinner.yi > 0 ? '+' : ''}
+                    {topWinner.yi > 0 ? "+" : ""}
                     {formatDecimal4(topWinner.yi)}
                   </span>
                 </div>
 
                 <p className="num-tabular mt-1.5 text-xs text-[#E4F1EB]">
-                  {formatRupiah(topWinner.hotel.roomRateIdr)} / malam ·{' '}
-                  {topWinner.hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km ({topWinner.hotel.nearestTollGate})
+                  {formatRupiah(topWinner.hotel.roomRateIdr)} / malam ·{" "}
+                  {topWinner.hotel.tollDistanceKm.toFixed(1).replace(".", ",")}{" "}
+                  km ({topWinner.hotel.nearestTollGate})
                 </p>
+
+                {winnerVisual && (
+                  <figure className="mt-3">
+                    <img
+                      src={winnerVisual.src}
+                      alt={winnerVisual.alt}
+                      className="aspect-[16/9] max-h-36 w-full rounded border border-[#5E8C79] bg-[#F8F4EC] object-cover object-center"
+                    />
+                    <figcaption className="mt-1 text-[11px] font-medium text-[#E4F1EB]">
+                      {winnerVisual.label}
+                    </figcaption>
+                  </figure>
+                )}
 
                 <div className="num-tabular mt-4 grid grid-cols-3 gap-2 border-y border-[#5E8C79]/50 py-3 text-xs">
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-[#D1E5DC]">Benefit (+)</div>
-                    <div className="font-bold text-[#FCFBF7]">+{formatDecimal4(topWinner.benefitSum)}</div>
+                    <div className="text-[10px] uppercase tracking-wider text-[#D1E5DC]">
+                      Benefit (+)
+                    </div>
+                    <div className="font-bold text-[#FCFBF7]">
+                      +{formatDecimal4(topWinner.benefitSum)}
+                    </div>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-[#D1E5DC]">Cost (-)</div>
-                    <div className="font-bold text-[#F7ECCF]">-{formatDecimal4(topWinner.costSum)}</div>
+                    <div className="text-[10px] uppercase tracking-wider text-[#D1E5DC]">
+                      Cost (-)
+                    </div>
+                    <div className="font-bold text-[#F7ECCF]">
+                      -{formatDecimal4(topWinner.costSum)}
+                    </div>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-[#D1E5DC]">Fasilitas C4</div>
-                    <div className="font-bold text-[#FCFBF7]">{topWinner.facilityIndex}/100</div>
+                    <div className="text-[10px] uppercase tracking-wider text-[#D1E5DC]">
+                      Fasilitas C4
+                    </div>
+                    <div className="font-bold text-[#FCFBF7]">
+                      {topWinner.facilityIndex}/100
+                    </div>
                   </div>
                 </div>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <span className="num-tabular text-xs font-medium text-[#E4F1EB]">
-                  Menampilkan <strong>{travelerEvaluation.filteredCount}</strong> dari{' '}
+                  Menampilkan{" "}
+                  <strong>{travelerEvaluation.filteredCount}</strong> dari{" "}
                   {travelerEvaluation.totalActiveHotels} hotel aktif
                 </span>
                 <button
                   type="button"
-                  onClick={() => navigate('/audit')}
+                  onClick={() => navigate("/audit")}
                   className="min-h-11 rounded-md bg-[#F7ECCF] px-3.5 py-2 text-xs font-bold text-[#1F1A16] transition-colors hover:bg-[#E8B84B]"
                 >
                   Audit Matriks Lengkap
@@ -165,12 +207,13 @@ export function TravelerPage() {
                   Filter Terlalu Ketat
                 </span>
                 <p className="mt-2 font-display text-xl font-semibold text-[#FCFBF7]">
-                  0 dari {travelerEvaluation.totalActiveHotels} hotel lolos filter aktif.
+                  0 dari {travelerEvaluation.totalActiveHotels} hotel lolos
+                  filter aktif.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => navigate('/audit')}
+                onClick={() => navigate("/audit")}
                 className="min-h-11 self-end rounded-md bg-[#F7ECCF] px-3.5 py-2 text-xs font-bold text-[#1F1A16] hover:bg-[#E8B84B]"
               >
                 Buka Audit MOORA
@@ -193,7 +236,9 @@ export function TravelerPage() {
             >
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
-                <p className="font-semibold">Fallback Otomatis ke Normalisasi Global</p>
+                <p className="font-semibold">
+                  Fallback Otomatis ke Normalisasi Global
+                </p>
                 <p className="mt-0.5">{travelerEvaluation.fallbackReason}</p>
               </div>
             </div>
@@ -204,33 +249,44 @@ export function TravelerPage() {
               role="status"
               className="flex items-start gap-2.5 rounded-md border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-4 py-3 text-xs text-[#612110]"
             >
-              <ArrowRightLeft className="mt-0.5 h-4 w-4 shrink-0 text-[var(--cost-terracotta)]" aria-hidden="true" />
+              <ArrowRightLeft
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--cost-terracotta)]"
+                aria-hidden="true"
+              />
               <div>
                 <p className="font-semibold">
-                  Terdeteksi Pembalikan Peringkat (Rank Reversal) pada Mode Subset
+                  Terdeteksi Pembalikan Peringkat (Rank Reversal) pada Mode
+                  Subset
                 </p>
                 <p className="mt-0.5">
-                  Karena pembagi vektor dihitung ulang hanya dari {travelerEvaluation.filteredCount} hotel terfilter, urutan relatif berubah dibanding peringkat global:{' '}
+                  Karena pembagi vektor dihitung ulang hanya dari{" "}
+                  {travelerEvaluation.filteredCount} hotel terfilter, urutan
+                  relatif berubah dibanding peringkat global:{" "}
                   {travelerEvaluation.rankReversals
                     .slice(0, 3)
                     .map(
                       (pair) =>
                         `${pair.higherInSubset} vs ${pair.lowerInSubset} (subset #${pair.subsetRanks[0]}/#${pair.subsetRanks[1]} vs global #${pair.globalRanks[0]}/#${pair.globalRanks[1]})`,
                     )
-                    .join('; ')}
+                    .join("; ")}
                   .
                 </p>
               </div>
             </div>
           )}
 
-          {travelerEvaluation.modeUsed === 'subset_renormalize' &&
+          {travelerEvaluation.modeUsed === "subset_renormalize" &&
             !travelerEvaluation.rankReversalDetected &&
             !travelerEvaluation.fallbackReason && (
               <div className="flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-2.5 text-xs text-[var(--ink-secondary)]">
-                <AlertCircle className="h-4 w-4 text-[var(--brand-pine)]" aria-hidden="true" />
+                <AlertCircle
+                  className="h-4 w-4 text-[var(--brand-pine)]"
+                  aria-hidden="true"
+                />
                 <span>
-                  Mode hitung ulang subset aktif pada {travelerEvaluation.filteredCount} hotel terfilter; urutan relatif konsisten dengan peringkat global.
+                  Mode hitung ulang subset aktif pada{" "}
+                  {travelerEvaluation.filteredCount} hotel terfilter; urutan
+                  relatif konsisten dengan peringkat global.
                 </span>
               </div>
             )}
@@ -242,12 +298,16 @@ export function TravelerPage() {
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]">
                   Visualisasi Spasial &amp; Skor Optimasi
                 </span>
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Pilih tampilan visual">
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label="Pilih tampilan visual"
+                >
                   {(
                     [
-                      { key: 'map', label: 'Peta Koridor Tol' },
-                      { key: 'chart', label: 'Grafik Skor Yi' },
-                      { key: 'both', label: 'Tampilkan Keduanya' },
+                      { key: "map", label: "Peta Koridor Tol" },
+                      { key: "chart", label: "Grafik Skor Yi" },
+                      { key: "both", label: "Tampilkan Keduanya" },
                     ] as const
                   ).map((opt) => {
                     const active = visualTab === opt.key;
@@ -258,8 +318,8 @@ export function TravelerPage() {
                         onClick={() => setVisualTab(opt.key)}
                         className={`min-h-11 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
                           active
-                            ? 'border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--surface-paper)]'
-                            : 'border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]'
+                            ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--surface-paper)]"
+                            : "border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
                         }`}
                       >
                         {opt.label}
@@ -269,7 +329,7 @@ export function TravelerPage() {
                 </div>
               </div>
 
-              {(visualTab === 'map' || visualTab === 'both') && (
+              {(visualTab === "map" || visualTab === "both") && (
                 <KarawangCorridorMap
                   results={travelerEvaluation.visibleResults}
                   selectedCode={traveler.selectedHotelCode}
@@ -277,7 +337,7 @@ export function TravelerPage() {
                 />
               )}
 
-              {(visualTab === 'chart' || visualTab === 'both') && (
+              {(visualTab === "chart" || visualTab === "both") && (
                 <DivergingYiChart
                   results={travelerEvaluation.visibleResults}
                   selectedCode={traveler.selectedHotelCode}

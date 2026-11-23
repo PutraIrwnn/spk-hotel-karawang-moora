@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
+  <rect width="800" height="500" fill="#F8F4EC" />
+
+  <!-- Ground horizon & paved urban sidewalk -->
+  <line x1="30" y1="372" x2="770" y2="372" stroke="#1F1A16" stroke-width="2" />
+  <polygon points="60,372 740,372 775,456 25,456" fill="#EDE6DA" stroke="#1F1A16" stroke-width="2" />
+  <line x1="40" y1="414" x2="760" y2="414" stroke="#C7BCA9" stroke-width="1.5" />
+  <line x1="16" y1="438" x2="784" y2="438" stroke="#E8B84B" stroke-width="6" />
+
+  <!-- Neighboring low rooflines for urban context -->
+  <g stroke="#1F1A16" stroke-width="1.6" fill="#E4F1EB">
+    <rect x="85" y="232" width="110" height="140" />
+    <rect x="595" y="246" width="115" height="126" />
+  </g>
+
+  <!-- Foliage Behind Boutique Hotel -->
+  <g stroke="#1F1A16" stroke-width="1.8">
+    <circle cx="152" cy="272" r="46" fill="#184D39" />
+    <circle cx="122" cy="296" r="30" fill="#2E6B53" />
+    <circle cx="645" cy="264" r="48" fill="#184D39" />
+    <circle cx="678" cy="294" r="32" fill="#E8B84B" />
+  </g>
+
+  <!-- Main 3-Story Compact Boutique Hotel Facade (Perspective Left + Front) -->
+  <g stroke="#1F1A16" stroke-width="2.1" stroke-linejoin="round">
+    <!-- Left side wall -->
+    <polygon points="184,126 248,104 248,372 184,372" fill="#EDE6DA" />
+    <!-- Main facade -->
+    <rect x="248" y="104" width="342" height="268" fill="#FCFBF7" />
+    <!-- Cornice & roof parapet -->
+    <polygon points="176,126 248,104 598,104 590,118 248,118 184,138" fill="#184D39" />
+    <rect x="248" y="92" width="342" height="12" fill="#8C2D14" />
+
+    <!-- Floor 3 & Floor 2 Rhythmic Boutique Windows with Deep Pine Shutters -->
+    <g stroke-width="1.7">
+      <!-- Floor 3 -->
+      <rect x="278" y="138" width="20" height="52" fill="#184D39" />
+      <rect x="298" y="138" width="36" height="52" fill="#E4F1EB" />
+      <rect x="334" y="138" width="20" height="52" fill="#184D39" />
+
+      <rect x="382" y="138" width="20" height="52" fill="#184D39" />
+      <rect x="402" y="138" width="36" height="52" fill="#E4F1EB" />
+      <rect x="438" y="138" width="20" height="52" fill="#184D39" />
+
+      <rect x="486" y="138" width="20" height="52" fill="#184D39" />
+      <rect x="506" y="138" width="36" height="52" fill="#E4F1EB" />
+      <rect x="542" y="138" width="20" height="52" fill="#184D39" />
+
+      <!-- Floor 2 -->
+      <rect x="278" y="210" width="20" height="52" fill="#184D39" />
+      <rect x="298" y="210" width="36" height="52" fill="#E4F1EB" />
+      <rect x="334" y="210" width="20" height="52" fill="#184D39" />
+
+      <rect x="382" y="210" width="20" height="52" fill="#184D39" />
+      <rect x="402" y="210" width="36" height="52" fill="#E4F1EB" />
+      <rect x="438" y="210" width="20" height="52" fill="#184D39" />
+
+      <rect x="486" y="210" width="20" height="52" fill="#184D39" />
+      <rect x="506" y="210" width="36" height="52" fill="#E4F1EB" />
+      <rect x="542" y="210" width="20" height="52" fill="#184D39" />
+    </g>
+
+    <!-- Wrought-iron Juliette balconies on Floor 2 -->
+    <g stroke="#1F1A16" stroke-width="1.5" fill="none">
+      <rect x="292" y="246" width="48" height="16" />
+      <rect x="396" y="246" width="48" height="16" />
+      <rect x="500" y="246" width="48" height="16" />
+    </g>
+
+    <!-- Ground-Floor Warm Ochre Lounge Windows & Entrance -->
+    <rect x="274" y="290" width="84" height="82" fill="#E8B84B" />
+    <line x1="316" y1="290" x2="316" y2="372" stroke-width="1.6" />
+    <rect x="482" y="290" width="84" height="82" fill="#E8B84B" />
+    <line x1="524" y1="290" x2="524" y2="372" stroke-width="1.6" />
+
+    <!-- Center Recessed Entrance + Striped Terracotta Awning -->
+    <rect x="386" y="294" width="68" height="78" fill="#184D39" />
+    <rect x="398" y="308" width="44" height="64" fill="#E8B84B" />
+    <polygon points="260,280 580,280 594,304 246,304" fill="#8C2D14" />
+    <!-- Vertical awning stripes -->
+    <g fill="#FCFBF7" stroke="none">
+      <polygon points="292,280 314,280 310,304 286,304" />
+      <polygon points="348,280 370,280 368,304 344,304" />
+      <polygon points="408,280 432,280 432,304 408,304" />
+      <polygon points="468,280 490,280 494,304 470,304" />
+      <polygon points="524,280 546,280 552,304 528,304" />
+    </g>
+    <polygon points="260,280 580,280 594,304 246,304" fill="none" stroke="#1F1A16" stroke-width="2" />
+  </g>
+
+  <!-- Terracotta Planters flanking entrance -->
+  <g stroke="#1F1A16" stroke-width="1.8">
+    <polygon points="360,348 380,348 377,372 363,372" fill="#8C2D14" />
+    <circle cx="370" cy="336" r="13" fill="#184D39" />
+    <polygon points="460,348 480,348 477,372 463,372" fill="#8C2D14" />
+    <circle cx="470" cy="336" r="13" fill="#184D39" />
+  </g>
+
+  <!-- Arrival Steps & Solo Traveler with Rolling Suitcase -->
+  <rect x="374" y="372" width="92" height="10" fill="#FCFBF7" stroke="#1F1A16" stroke-width="1.8" />
+  <g stroke="#1F1A16" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Suitcase -->
+    <rect x="442" y="388" width="18" height="24" rx="2" fill="#8C2D14" />
+    <line x1="448" y1="376" x2="448" y2="388" />
+    <circle cx="446" cy="414" r="2.2" fill="#1F1A16" />
+    <circle cx="456" cy="414" r="2.2" fill="#1F1A16" />
+    <!-- Traveler -->
+    <circle cx="426" cy="348" r="6" fill="#FCFBF7" />
+    <path d="M418 358 L434 358 L436 385 L416 385 Z" fill="#184D39" />
+    <line x1="434" y1="364" x2="447" y2="378" />
+    <line x1="421" y1="385" x2="417" y2="414" />
+    <line x1="431" y1="385" x2="436" y2="414" />
+  </g>
+</svg>

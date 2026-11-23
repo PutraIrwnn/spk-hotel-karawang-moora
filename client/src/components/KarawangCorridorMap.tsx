@@ -2,6 +2,7 @@ import { ExternalLink, MapPin, Navigation } from 'lucide-react';
 import { formatDecimal4, formatRupiah } from '@shared/moora.ts';
 import { projectKarawangCoordToSvg, TOLL_GATES } from '@shared/rubric.ts';
 import type { MooraHotelResult } from '@shared/types.ts';
+import { getHotelVisualProfile } from '../lib/hotelVisuals.ts';
 
 interface KarawangCorridorMapProps {
   results: MooraHotelResult[];
@@ -360,49 +361,61 @@ export function KarawangCorridorMap({
       </div>
 
       {selectedItem && (
-        <div className="flex flex-col gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="num-tabular inline-flex items-center rounded bg-[var(--brand-pine)] px-2 py-0.5 text-xs font-bold text-white">
-                #{selectedItem.rank} · {selectedItem.hotel.code}
-              </span>
-              <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
-                {selectedItem.hotel.name}
-              </span>
-              {selectedProjection?.isOutOfCorridor && (
-                <span className="rounded border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--cost-terracotta)]">
-                  Luar Koridor Peta Utama
-                </span>
-              )}
-            </div>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ink-secondary)]">
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-                {selectedItem.hotel.area}
-              </span>
-              <span className="num-tabular inline-flex items-center gap-1">
-                <Navigation className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-                {selectedItem.hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km ke {selectedItem.hotel.nearestTollGate}
-              </span>
-              <span className="num-tabular font-semibold text-[var(--ink-primary)]">
-                {formatRupiah(selectedItem.hotel.roomRateIdr)} / malam
-              </span>
-              <span className="num-tabular font-bold text-[var(--brand-pine)]">
-                Skor Y<sub>i</sub>: {formatDecimal4(selectedItem.yi)}
-              </span>
-            </p>
-          </div>
+        (() => {
+          const selectedVisual = getHotelVisualProfile(selectedItem.hotel);
+          return (
+            <div className="flex flex-col gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <img
+                  src={selectedVisual.src}
+                  alt={selectedVisual.alt}
+                  className="h-14 w-20 shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--surface-canvas)] object-cover"
+                />
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="num-tabular inline-flex items-center rounded bg-[var(--brand-pine)] px-2 py-0.5 text-xs font-bold text-white">
+                      #{selectedItem.rank} · {selectedItem.hotel.code}
+                    </span>
+                    <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
+                      {selectedItem.hotel.name}
+                    </span>
+                    {selectedProjection?.isOutOfCorridor && (
+                      <span className="rounded border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--cost-terracotta)]">
+                        Luar Koridor Peta Utama
+                      </span>
+                    )}
+                  </div>
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ink-secondary)]">
+                    <span className="inline-flex items-center gap-1">
+                      <MapPin className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+                      {selectedItem.hotel.area}
+                    </span>
+                    <span className="num-tabular inline-flex items-center gap-1">
+                      <Navigation className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+                      {selectedItem.hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km ke {selectedItem.hotel.nearestTollGate}
+                    </span>
+                    <span className="num-tabular font-semibold text-[var(--ink-primary)]">
+                      {formatRupiah(selectedItem.hotel.roomRateIdr)} / malam
+                    </span>
+                    <span className="num-tabular font-bold text-[var(--brand-pine)]">
+                      Skor Y<sub>i</sub>: {formatDecimal4(selectedItem.yi)}
+                    </span>
+                  </p>
+                </div>
+              </div>
 
-          <a
-            href={`https://www.google.com/maps/search/?api=1&query=${selectedItem.hotel.latitude},${selectedItem.hotel.longitude}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-11 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)] hover:text-[var(--brand-pine)]"
-          >
-            Buka di Google Maps
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-          </a>
-        </div>
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${selectedItem.hotel.latitude},${selectedItem.hotel.longitude}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-11 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)] hover:text-[var(--brand-pine)]"
+              >
+                Buka di Google Maps
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          );
+        })()
       )}
     </section>
   );
