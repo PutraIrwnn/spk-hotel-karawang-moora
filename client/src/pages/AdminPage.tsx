@@ -33,6 +33,7 @@ import type {
   TollGateName,
 } from "@shared/types.ts";
 import { hotelInputSchema } from "@shared/validation.ts";
+import { AdminPeriodsPanel } from "../components/AdminPeriodsPanel.tsx";
 import { useAppState } from "../context/AppStateContext.tsx";
 import {
   ApiClientError,
@@ -1172,6 +1173,26 @@ export function AdminPage() {
           </form>
         </section>
       </div>
+
+      {bootstrap && (
+        <AdminPeriodsPanel
+          hotels={hotels}
+          periods={bootstrap.periods}
+          activeWeights={bootstrap.activeWeights}
+          onPeriodsChanged={async () => {
+            await refreshBootstrap();
+            await loadRevisions();
+          }}
+          onFeedback={(msg) => setFeedback(msg)}
+          onAuthExpired={() => {
+            void refreshAdminSession();
+            setFeedback({
+              type: "err",
+              text: "Sesi admin telah berakhir. Silakan login kembali.",
+            });
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -161,6 +161,55 @@ export interface RevisionMeta {
 
 export type AuditSource = 'active' | 'baseline' | 'custom';
 
+export type PeriodSourceKind = 'baseline' | 'simulation' | 'observed';
+
+export interface PeriodHotelSnapshot {
+  periodKey: string;
+  hotelCode: string;
+  roomRateIdr: number;
+  reviewRating: number;
+  starClass: number;
+  facilities: FacilityKey[];
+}
+
+export interface EvaluationPeriod {
+  periodKey: string;
+  label: string;
+  sourceKind: PeriodSourceKind;
+  notes: string;
+  snapshots: PeriodHotelSnapshot[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MonthlyTrendPoint {
+  periodKey: string;
+  label: string;
+  sourceKind: PeriodSourceKind;
+  rank: number;
+  yi: number;
+  roomRateIdr: number;
+  reviewRating: number;
+  facilityIndex: number;
+}
+
+export interface HotelMonthlyTrend {
+  hotelCode: string;
+  hotelName: string;
+  points: MonthlyTrendPoint[];
+}
+
+export interface PeriodRankSummary {
+  periodKey: string;
+  label: string;
+  sourceKind: PeriodSourceKind;
+  notes: string;
+  topHotelCode: string;
+  topHotelName: string;
+  topYi: number;
+  results: MooraHotelResult[];
+}
+
 export interface AdminSessionState {
   authenticated: boolean;
   username?: string;
@@ -170,6 +219,8 @@ export interface AdminSessionState {
 export interface BootstrapPayload {
   hotels: HotelRecord[];
   activeWeights: CriterionWeight[];
+  periods: EvaluationPeriod[];
+  defaultPeriodKey: string;
   paperBaselineHotels: HotelRecord[];
   paperDefaultWeights: CriterionWeight[];
   facilityCatalog: FacilityCatalogItem[];

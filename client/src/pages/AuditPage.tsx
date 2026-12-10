@@ -5,6 +5,7 @@ import {
   computeMoora,
   formatDecimal4,
   formatRupiah,
+  resolveHotelsForPeriod,
 } from "@shared/moora.ts";
 import {
   CONVERSION_RUBRIC,
@@ -12,7 +13,9 @@ import {
   FACILITY_CATALOG,
 } from "@shared/rubric.ts";
 import type { AuditSource, HotelRecord } from "@shared/types.ts";
+import { BenefitCostButterflyChart } from "../components/BenefitCostButterflyChart.tsx";
 import { DivergingYiChart } from "../components/DivergingYiChart.tsx";
+import { MonthlyFluctuationPanel } from "../components/MonthlyFluctuationPanel.tsx";
 import { useAppState } from "../context/AppStateContext.tsx";
 import { buildCsvExportUrl } from "../lib/api.ts";
 
@@ -44,7 +47,13 @@ function formatRawCriterionValue(
 }
 
 export function AuditPage() {
-  const { bootstrap, travelerEvaluation } = useAppState();
+  const {
+    bootstrap,
+    travelerEvaluation,
+    selectedPeriodKey,
+    setSelectedPeriodKey,
+    selectedPeriod,
+  } = useAppState();
   const [source, setSource] = useState<AuditSource>("active");
   const [delimiter, setDelimiter] = useState<"comma" | "semicolon">("comma");
   const [csvSection, setCsvSection] = useState<CsvSectionOption>("all");
@@ -53,6 +62,15 @@ export function AuditPage() {
 
   const customPcts = travelerEvaluation?.integerPcts ?? [25, 20, 15, 25, 15];
   const customWeightsParam = customPcts.join(",");
+
+  const auditWeights = useMemo(() => {
+    if (!bootstrap) return [];
+    if (source === "baseline") return bootstrap.paperDefaultWeights;
+    if (source === "custom") {
+      return applyWeightPctsToCriteria(bootstrap.activeWeights, customPcts);
+    }
+    return bootstrap.activeWeights;
+  }, [bootstrap, source, customPcts]);
 
   const auditData = useMemo(() => {
     if (!bootstrap) return null;
@@ -64,16 +82,21 @@ export function AuditPage() {
       );
     }
 
+    const periodHotels = resolveHotelsForPeriod(
+      bootstrap.hotels,
+      selectedPeriod,
+    );
+
     if (source === "custom") {
       const customCriteria = applyWeightPctsToCriteria(
         bootstrap.activeWeights,
         customPcts,
       );
-      return computeMoora(bootstrap.hotels, customCriteria);
+      return computeMoora(periodHotels, customCriteria);
     }
 
-    return computeMoora(bootstrap.hotels, bootstrap.activeWeights);
-  }, [bootstrap, source, customPcts]);
+    return computeMoora(periodHotels, bootstrap.activeWeights);
+  }, [bootstrap, selectedPeriod, source, customPcts]);
 
   if (!bootstrap || !auditData) {
     return null;
@@ -89,14 +112,20 @@ export function AuditPage() {
     section: csvSection,
     source,
     weightsParam: source === "custom" ? customWeightsParam : undefined,
+    periodKey: source !== "baseline" ? selectedPeriodKey : undefined,
   });
+
+  const periodSuffix =
+    source !== "baseline" && selectedPeriod
+      ? ` · Periode ${selectedPeriod.label}`
+      : "";
 
   const sourceTitle =
     source === "baseline"
-      ? "Baseline Artikel Penelitian (A1–A10 · Bobot 25/20/15/25/15%)"
+      ? "Baseline Artikel Penelitian (A1-A10 · Bobot 25/20/15/25/15%)"
       : source === "custom"
-        ? `Simulasi Bobot Wisatawan (${customPcts.join(" / ")}%) pada Data Aktif`
-        : `Data & Bobot Aktif Sistem (${auditData.criteria.map((c) => c.weightPct).join(" / ")}%)`;
+        ? `Simulasi Bobot Wisatawan (${customPcts.join(" / ")}%)${periodSuffix}`
+        : `Data & Bobot Aktif Sistem (${auditData.criteria.map((c) => c.weightPct).join(" / ")}%)${periodSuffix}`;
 
   return (
     <div className="space-y-6">
@@ -243,6 +272,43 @@ export function AuditPage() {
             );
           })}
         </div>
+
+        {bootstrap.periods.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
+            <span className="mr-1 text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+              Periode Bulan:
+            </span>
+            {bootstrap.periods.map((period) => {
+              const active =
+                source === "baseline"
+                  ? period.periodKey === bootstrap.defaultPeriodKey
+                  : period.periodKey === selectedPeriodKey;
+              return (
+                <button
+                  key={period.periodKey}
+                  type="button"
+                  disabled={source === "baseline"}
+                  onClick={() => setSelectedPeriodKey(period.periodKey)}
+                  className={`min-h-11 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                    active
+                      ? "border-[var(--brand-pine)] bg-[var(--brand-pine)] text-white"
+                      : "border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
+                  }`}
+                >
+                  <span className="num-tabular font-bold">{period.periodKey}</span>
+                  <span className="ml-1.5 font-normal">
+                    ({period.sourceKind === "baseline" ? "Baseline" : period.sourceKind === "simulation" ? "Simulasi" : "Observasi"})
+                  </span>
+                </button>
+              );
+            })}
+            {source === "baseline" && (
+              <span className="text-[11px] text-[var(--ink-muted)]">
+                (Sumber Baseline Artikel terkunci pada periode 2026-11)
+              </span>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="no-print editorial-panel overflow-hidden">
@@ -361,6 +427,43 @@ export function AuditPage() {
             );
           })}
         </div>
+
+        {bootstrap.periods.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
+            <span className="mr-1 text-xs font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+              Periode Bulan:
+            </span>
+            {bootstrap.periods.map((period) => {
+              const active =
+                source === "baseline"
+                  ? period.periodKey === bootstrap.defaultPeriodKey
+                  : period.periodKey === selectedPeriodKey;
+              return (
+                <button
+                  key={period.periodKey}
+                  type="button"
+                  disabled={source === "baseline"}
+                  onClick={() => setSelectedPeriodKey(period.periodKey)}
+                  className={`min-h-11 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                    active
+                      ? "border-[var(--brand-pine)] bg-[var(--brand-pine)] text-white"
+                      : "border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
+                  }`}
+                >
+                  <span className="num-tabular font-bold">{period.periodKey}</span>
+                  <span className="ml-1.5 font-normal">
+                    ({period.sourceKind === "baseline" ? "Baseline" : period.sourceKind === "simulation" ? "Simulasi" : "Observasi"})
+                  </span>
+                </button>
+              );
+            })}
+            {source === "baseline" && (
+              <span className="text-[11px] text-[var(--ink-muted)]">
+                (Sumber Baseline Artikel terkunci pada periode 2026-11)
+              </span>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="ledger-section print-avoid-break overflow-hidden">
@@ -637,6 +740,11 @@ export function AuditPage() {
         title={`Grafik Diverging Skor MOORA (Yi): ${sourceTitle}`}
       />
 
+      <BenefitCostButterflyChart
+        results={auditData.results}
+        title={`Grafik Perbandingan Benefit (+) vs Cost (-): ${sourceTitle}`}
+      />
+
       <section className="no-print editorial-panel overflow-hidden">
         <button
           type="button"
@@ -725,6 +833,20 @@ export function AuditPage() {
           </div>
         </div>
       </section>
+
+      <MonthlyFluctuationPanel
+        baseHotels={bootstrap.hotels}
+        periods={bootstrap.periods}
+        weights={auditWeights}
+        selectedPeriodKey={
+          source === "baseline" ? bootstrap.defaultPeriodKey : selectedPeriodKey
+        }
+        onSelectPeriod={(key) => {
+          if (source === "baseline") setSource("active");
+          setSelectedPeriodKey(key);
+        }}
+        title="Perbandingan Fluktuasi Peringkat & Skor Yi Antar-Bulan"
+      />
     </div>
   );
 }

@@ -29,7 +29,7 @@ test('SQLite migration seeds 10 hotels, preserves monotonic codes across delete,
     assert.equal(health.quickCheckOk, true);
     assert.equal(health.foreignKeys, true);
     assert.equal(health.journalMode.toLowerCase(), 'wal');
-    assert.equal(health.userVersion, 1);
+    assert.equal(health.userVersion, 2);
     assert.equal(health.hotelCount, 10);
 
     const initialRevs = getLatestRevisions(db, 5);
@@ -156,9 +156,39 @@ test('Hono REST API enforces auth, handles MOORA audit/CSV formula safety, CRUD/
     // Bootstrap
     const bootRes = await app.request('/api/bootstrap');
     assert.equal(bootRes.status, 200);
-    const bootBody = (await bootRes.json()) as { hotels: unknown[]; activeWeights: unknown[] };
+    const bootBody = (await bootRes.json()) as {
+      hotels: unknown[];
+      activeWeights: unknown[];
+      periods: Array<{ periodKey: string; sourceKind: string }>;
+      defaultPeriodKey: string;
+    };
     assert.equal(bootBody.hotels.length, 10);
     assert.equal(bootBody.activeWeights.length, 5);
+    assert.equal(bootBody.defaultPeriodKey, '2026-11');
+    assert.deepEqual(
+      bootBody.periods.map((p) => p.periodKey),
+      ['2026-11', '2026-12', '2027-01'],
+    );
+
+    // Period-aware audit shows fluctuating Rank #1 across months
+    const decAuditRes = await app.request('/api/moora/audit?source=active&period=2026-12');
+    assert.equal(decAuditRes.status, 200);
+    const decAuditBody = (await decAuditRes.json()) as {
+      periodKey: string;
+      results: Array<{ rank: number; hotel: { code: string } }>;
+    };
+    assert.equal(decAuditBody.periodKey, '2026-12');
+    assert.equal(decAuditBody.results[0]!.hotel.code, 'A6');
+
+    const janAuditRes = await app.request('/api/moora/audit?source=active&period=2027-01');
+    assert.equal(janAuditRes.status, 200);
+    const janAuditBody = (await janAuditRes.json()) as {
+      results: Array<{ rank: number; hotel: { code: string } }>;
+    };
+    assert.equal(janAuditBody.results[0]!.hotel.code, 'A8');
+
+    const badPeriodRes = await app.request('/api/moora/audit?source=active&period=2099-12');
+    assert.equal(badPeriodRes.status, 400);
 
     // Audit source=custom & validation
     const badAuditRes = await app.request('/api/moora/audit?source=custom&weights=50,50,10,0,0');
@@ -281,8 +311,67 @@ test('Hono REST API enforces auth, handles MOORA audit/CSV formula safety, CRUD/
     });
     assert.equal(delGuard.status, 409);
 
-    // Reset back and logout
+    // Reset back to 10 hotels before testing Period CRUD
     await app.request('/api/admin/reset-baseline', { method: 'POST', headers: { Cookie: cookieHeader } });
+
+    // Period CRUD & baseline lock guard via HTTP
+    const createPeriodRes = await app.request('/api/admin/periods', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({
+        periodKey: '2027-02',
+        label: 'Februari 2027 (Uji Coba)',
+        sourceKind: 'observed',
+        notes: 'Uji coba periode baru',
+        copyFromPeriodKey: '2026-11',
+      }),
+    });
+    assert.equal(createPeriodRes.status, 201);
+    const createdPeriod = (await createPeriodRes.json()) as {
+      periodKey: string;
+      snapshots: Array<{
+        hotelCode: string;
+        roomRateIdr: number;
+        reviewRating: number;
+        starClass: number;
+        facilities: string[];
+      }>;
+    };
+    assert.equal(createdPeriod.periodKey, '2027-02');
+    assert.equal(createdPeriod.snapshots.length, 10);
+
+    // Locked baseline 2026-11 cannot be edited or deleted (409)
+    const editLockedRes = await app.request('/api/admin/periods/2026-11', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({ snapshots: createdPeriod.snapshots }),
+    });
+    assert.equal(editLockedRes.status, 409);
+
+    const deleteLockedRes = await app.request('/api/admin/periods/2026-11', {
+      method: 'DELETE',
+      headers: { Cookie: cookieHeader },
+    });
+    assert.equal(deleteLockedRes.status, 409);
+
+    // Update & delete custom period 2027-02
+    const updatedSnaps = createdPeriod.snapshots.map((s) =>
+      s.hotelCode === 'A9' ? { ...s, roomRateIdr: 310_000, reviewRating: 4.9 } : s,
+    );
+    const updatePeriodRes = await app.request('/api/admin/periods/2027-02', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({ label: 'Februari 2027 Revisi', snapshots: updatedSnaps }),
+    });
+    assert.equal(updatePeriodRes.status, 200);
+
+    const deletePeriodRes = await app.request('/api/admin/periods/2027-02', {
+      method: 'DELETE',
+      headers: { Cookie: cookieHeader },
+    });
+    assert.equal(deletePeriodRes.status, 200);
+
+    // Logout
     const logoutRes = await app.request('/api/admin/logout', {
       method: 'POST',
       headers: { Cookie: cookieHeader },

@@ -4,11 +4,16 @@ import type { DatabaseSync } from "node:sqlite";
 import { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
+  DEFAULT_PERIOD_KEY,
   PAPER_BASELINE_HOTELS,
   PAPER_DEFAULT_WEIGHTS,
   PAPER_ERRATA_NOTES,
 } from "../../shared/baseline.ts";
-import { applyWeightPctsToCriteria, computeMoora } from "../../shared/moora.ts";
+import {
+  applyWeightPctsToCriteria,
+  computeMoora,
+  resolveHotelsForPeriod,
+} from "../../shared/moora.ts";
 import {
   CONVERSION_RUBRIC,
   CRITERIA_DEFINITIONS,
@@ -25,6 +30,8 @@ import {
   hotelInputSchema,
   loginSchema,
   parseCustomWeightsParam,
+  periodCreateSchema,
+  periodSnapshotsUpdateSchema,
   weightsUpdateSchema,
 } from "../../shared/validation.ts";
 import { requireAdminAuth, SESSION_COOKIE_NAME } from "./auth/middleware.ts";
@@ -41,13 +48,18 @@ import {
 import {
   ConflictError,
   computeCatalogChecksum,
+  createEvaluationPeriod,
   createHotel,
+  deleteEvaluationPeriod,
   deleteHotel,
+  getAllEvaluationPeriods,
   getAllHotelsWithFacilities,
   getCriteriaWeights,
   getDbHealth,
+  getEvaluationPeriodByKey,
   getLatestRevisions,
   updateCriteriaWeightsBatch,
+  updateEvaluationPeriodSnapshots,
   updateHotel,
 } from "./db/repository.ts";
 import {
@@ -90,10 +102,12 @@ function resolveAuditInputs(
   db: DatabaseSync,
   sourceRaw: string | undefined,
   weightsRaw: string | undefined,
+  periodRaw: string | undefined,
 ):
   | {
       ok: true;
       source: AuditSource;
+      periodKey: string | null;
       checksum: string;
       revId: number | null;
       audit: MooraAuditOutput;
@@ -108,13 +122,31 @@ function resolveAuditInputs(
     return {
       ok: true,
       source,
+      periodKey: DEFAULT_PERIOD_KEY,
       checksum: computeExpectedBaselineChecksum(),
       revId: null,
       audit,
     };
   }
 
-  const hotels = getAllHotelsWithFacilities(db);
+  const baseHotels = getAllHotelsWithFacilities(db);
+  let resolvedHotels = baseHotels;
+  let periodKey: string | null = null;
+
+  if (periodRaw && periodRaw.trim().length > 0) {
+    const period = getEvaluationPeriodByKey(db, periodRaw.trim());
+    if (!period) {
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_PERIOD",
+        message: `Periode evaluasi "${periodRaw}" tidak ditemukan.`,
+      };
+    }
+    resolvedHotels = resolveHotelsForPeriod(baseHotels, period);
+    periodKey = period.periodKey;
+  }
+
   const activeWeights = getCriteriaWeights(db);
   const latestRev = getLatestRevisions(db, 1)[0] ?? null;
 
@@ -130,22 +162,25 @@ function resolveAuditInputs(
       };
     }
     const customCriteria = applyWeightPctsToCriteria(activeWeights, parsed);
-    const audit = computeMoora(hotels, customCriteria);
+    const audit = computeMoora(resolvedHotels, customCriteria);
     return {
       ok: true,
       source,
-      checksum: computeCatalogChecksum(hotels, customCriteria),
+      periodKey,
+      checksum: computeCatalogChecksum(resolvedHotels, customCriteria),
       revId: latestRev?.revId ?? null,
       audit,
     };
   }
 
-  const audit = computeMoora(hotels, activeWeights);
+  const audit = computeMoora(resolvedHotels, activeWeights);
   return {
     ok: true,
     source,
-    checksum:
-      latestRev?.checksum ?? computeCatalogChecksum(hotels, activeWeights),
+    periodKey,
+    checksum: periodKey
+      ? computeCatalogChecksum(resolvedHotels, activeWeights)
+      : (latestRev?.checksum ?? computeCatalogChecksum(resolvedHotels, activeWeights)),
     revId: latestRev?.revId ?? null,
     audit,
   };
@@ -187,11 +222,14 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
   app.get("/api/bootstrap", (c) => {
     const hotels = getAllHotelsWithFacilities(db);
     const activeWeights = getCriteriaWeights(db);
+    const periods = getAllEvaluationPeriods(db);
     const latestRevision = getLatestRevisions(db, 1)[0] ?? null;
 
     const payload: BootstrapPayload = {
       hotels,
       activeWeights,
+      periods,
+      defaultPeriodKey: DEFAULT_PERIOD_KEY,
       paperBaselineHotels: [...PAPER_BASELINE_HOTELS],
       paperDefaultWeights: [...PAPER_DEFAULT_WEIGHTS],
       facilityCatalog: [...FACILITY_CATALOG],
@@ -209,6 +247,7 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       db,
       c.req.query("source"),
       c.req.query("weights"),
+      c.req.query("period"),
     );
     if (!resolved.ok) {
       return c.json(
@@ -218,6 +257,7 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     }
     return c.json({
       source: resolved.source,
+      periodKey: resolved.periodKey,
       revId: resolved.revId,
       checksum: resolved.checksum,
       ...resolved.audit,
@@ -229,6 +269,7 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       db,
       c.req.query("source"),
       c.req.query("weights"),
+      c.req.query("period"),
     );
     if (!resolved.ok) {
       return c.json(
@@ -260,7 +301,8 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       checksum: resolved.checksum,
     });
 
-    const filename = `spk-hotel-karawang-moora-${resolved.source}-${resolved.checksum}.csv`;
+    const periodTag = resolved.periodKey ? `-${resolved.periodKey}` : "";
+    const filename = `spk-hotel-karawang-moora-${resolved.source}${periodTag}-${resolved.checksum}.csv`;
     const csvBytes = Buffer.from(csv, "utf8");
     return new Response(csvBytes, {
       status: 200,
@@ -502,6 +544,94 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
       reset: true,
       revision: rev,
     });
+  });
+
+  adminRoutes.post("/periods", async (c) => {
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json(
+        { error: { code: "INVALID_JSON", message: "Body JSON tidak valid." } },
+        400,
+      );
+    }
+
+    const parsed = periodCreateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message:
+              parsed.error.issues[0]?.message ??
+              "Data periode bulanan tidak memenuhi validasi.",
+            details: zodDetails(parsed.error.issues),
+          },
+        },
+        400,
+      );
+    }
+
+    const created = createEvaluationPeriod(db, parsed.data);
+    return c.json(created, 201);
+  });
+
+  adminRoutes.put("/periods/:periodKey", async (c) => {
+    const periodKey = c.req.param("periodKey").trim();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(periodKey)) {
+      return c.json(
+        { error: { code: "INVALID_PERIOD", message: "Format periode harus YYYY-MM." } },
+        400,
+      );
+    }
+
+    let rawBody: unknown;
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return c.json(
+        { error: { code: "INVALID_JSON", message: "Body JSON tidak valid." } },
+        400,
+      );
+    }
+
+    const parsed = periodSnapshotsUpdateSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message:
+              parsed.error.issues[0]?.message ??
+              "Snapshot data hotel bulanan tidak memenuhi validasi.",
+            details: zodDetails(parsed.error.issues),
+          },
+        },
+        400,
+      );
+    }
+
+    const updated = updateEvaluationPeriodSnapshots(db, periodKey, parsed.data);
+    if (!updated) {
+      return c.json(
+        { error: { code: "NOT_FOUND", message: "Periode evaluasi tidak ditemukan." } },
+        404,
+      );
+    }
+    return c.json(updated);
+  });
+
+  adminRoutes.delete("/periods/:periodKey", (c) => {
+    const periodKey = c.req.param("periodKey").trim();
+    const deleted = deleteEvaluationPeriod(db, periodKey);
+    if (!deleted) {
+      return c.json(
+        { error: { code: "NOT_FOUND", message: "Periode evaluasi tidak ditemukan." } },
+        404,
+      );
+    }
+    return c.json({ deleted: true, periodKey });
   });
 
   app.route("/api/admin", adminRoutes);

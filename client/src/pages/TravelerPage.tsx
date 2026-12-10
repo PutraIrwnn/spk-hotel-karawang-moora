@@ -1,31 +1,129 @@
 import { useState } from "react";
-import { AlertCircle, ArrowRightLeft, Info } from "lucide-react";
-import { formatDecimal4, formatRupiah } from "@shared/moora.ts";
+import { AlertCircle, ArrowRightLeft, CalendarRange, Info } from "lucide-react";
+import { applyWeightPctsToCriteria, formatDecimal4, formatRupiah } from "@shared/moora.ts";
 import { CRITERIA_DEFINITIONS } from "@shared/rubric.ts";
+import { BenefitCostButterflyChart } from "../components/BenefitCostButterflyChart.tsx";
 import { DivergingYiChart } from "../components/DivergingYiChart.tsx";
+import { HotelDetailModal } from "../components/HotelDetailModal.tsx";
 import { HotelRankList } from "../components/HotelRankList.tsx";
 import { KarawangCorridorMap } from "../components/KarawangCorridorMap.tsx";
+import {
+  formatSourceKindLabel,
+  getSourceKindBadgeClass,
+  MonthlyFluctuationPanel,
+} from "../components/MonthlyFluctuationPanel.tsx";
 import { PriorityControls } from "../components/PriorityControls.tsx";
 import { useAppState } from "../context/AppStateContext.tsx";
 import { CORRIDOR_HERO_VISUAL, getHotelVisualProfile } from "../lib/hotelVisuals.ts";
 
-type VisualStageTab = "map" | "chart" | "both";
+type VisualStageTab = "both" | "map" | "chart" | "butterfly";
+type DualChartMode = "yi" | "butterfly";
 
 export function TravelerPage() {
-  const { traveler, travelerEvaluation, setSelectedHotelCode, navigate } =
-    useAppState();
+  const {
+    bootstrap,
+    selectedPeriodKey,
+    setSelectedPeriodKey,
+    selectedPeriod,
+    traveler,
+    travelerEvaluation,
+    setSelectedHotelCode,
+    navigate,
+  } = useAppState();
 
-  const [visualTab, setVisualTab] = useState<VisualStageTab>("map");
+  const [visualTab, setVisualTab] = useState<VisualStageTab>("both");
+  const [dualChartMode, setDualChartMode] = useState<DualChartMode>("yi");
+  const [detailHotelCode, setDetailHotelCode] = useState<string | null>(null);
 
-  if (!travelerEvaluation) {
+  if (!travelerEvaluation || !bootstrap) {
     return null;
   }
 
+  const activeWeightsForTrend = applyWeightPctsToCriteria(
+    bootstrap.activeWeights,
+    travelerEvaluation.integerPcts,
+  );
+
   const topWinner = travelerEvaluation.visibleResults[0] ?? null;
   const winnerVisual = topWinner ? getHotelVisualProfile(topWinner.hotel) : null;
+  const detailHotelItem = detailHotelCode
+    ? (travelerEvaluation.visibleResults.find(
+        (r) => r.hotel.code === detailHotelCode,
+      ) ?? null)
+    : null;
+
+  const handleOpenDetail = (code: string) => {
+    setSelectedHotelCode(code);
+    setDetailHotelCode(code);
+  };
 
   return (
     <div className="space-y-8">
+      {/* Monthly Evaluation Period Selector Strip */}
+      {bootstrap.periods.length > 0 && (
+        <section
+          aria-label="Pemilih periode evaluasi bulanan"
+          className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-3"
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-2.5">
+              <CalendarRange
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-pine)]"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]">
+                    Periode Evaluasi Bulanan
+                  </span>
+                  {selectedPeriod && (
+                    <span
+                      className={`rounded border px-2 py-0.5 text-[10px] font-bold ${getSourceKindBadgeClass(
+                        selectedPeriod.sourceKind,
+                      )}`}
+                    >
+                      {formatSourceKindLabel(selectedPeriod.sourceKind)}
+                    </span>
+                  )}
+                </div>
+                {selectedPeriod?.notes && (
+                  <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                    {selectedPeriod.notes}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Pilih bulan evaluasi"
+            >
+              {bootstrap.periods.map((period) => {
+                const active = period.periodKey === selectedPeriodKey;
+                return (
+                  <button
+                    key={period.periodKey}
+                    type="button"
+                    onClick={() => setSelectedPeriodKey(period.periodKey)}
+                    className={`min-h-11 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? "border-[var(--brand-pine)] bg-[var(--brand-pine)] text-white"
+                        : "border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]/50"
+                    }`}
+                  >
+                    <span className="num-tabular font-bold">{period.periodKey}</span>
+                    <span className="ml-1.5 hidden sm:inline font-normal opacity-90">
+                      ({period.sourceKind === "baseline" ? "Baseline" : period.sourceKind === "simulation" ? "Simulasi" : "Observasi"})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Open Editorial Hero Spread paired directly with the Deep Pine #01 Podium Monolith */}
       <section className="grid grid-cols-1 gap-6 border-b border-[var(--border-hairline)] pb-7 lg:grid-cols-12 lg:items-stretch">
         <div className="flex flex-col justify-between border-t-2 border-[var(--ink-primary)] pt-4 lg:col-span-7">
@@ -191,13 +289,22 @@ export function TravelerPage() {
                   <strong>{travelerEvaluation.filteredCount}</strong> dari{" "}
                   {travelerEvaluation.totalActiveHotels} hotel aktif
                 </span>
-                <button
-                  type="button"
-                  onClick={() => navigate("/audit")}
-                  className="min-h-11 rounded-md bg-[#F7ECCF] px-3.5 py-2 text-xs font-bold text-[#1F1A16] transition-colors hover:bg-[#E8B84B]"
-                >
-                  Audit Matriks Lengkap
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenDetail(topWinner.hotel.code)}
+                    className="min-h-11 rounded-md border border-[#5E8C79] bg-[#123B2B] px-3.5 py-2 text-xs font-bold text-[#FCFBF7] transition-colors hover:bg-[#0D2B1F]"
+                  >
+                    Detail &amp; Rute
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/audit")}
+                    className="min-h-11 rounded-md bg-[#F7ECCF] px-3.5 py-2 text-xs font-bold text-[#1F1A16] transition-colors hover:bg-[#E8B84B]"
+                  >
+                    Audit Matriks Lengkap
+                  </button>
+                </div>
               </div>
             </>
           ) : (
@@ -305,9 +412,10 @@ export function TravelerPage() {
                 >
                   {(
                     [
+                      { key: "both", label: "Peta + Grafik" },
                       { key: "map", label: "Peta Koridor Tol" },
                       { key: "chart", label: "Grafik Skor Yi" },
-                      { key: "both", label: "Tampilkan Keduanya" },
+                      { key: "butterfly", label: "Benefit vs Cost" },
                     ] as const
                   ).map((opt) => {
                     const active = visualTab === opt.key;
@@ -341,17 +449,78 @@ export function TravelerPage() {
                     results={travelerEvaluation.visibleResults}
                     selectedCode={traveler.selectedHotelCode}
                     onSelectHotel={(code) => setSelectedHotelCode(code)}
+                    onOpenDetail={handleOpenDetail}
                     compact={visualTab === "both"}
                   />
                 )}
 
-                {(visualTab === "chart" || visualTab === "both") && (
+                {visualTab === "both" && (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-3 py-1.5">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                        Mode Grafik:
+                      </span>
+                      <div className="flex items-center gap-1.5" role="group" aria-label="Pilih grafik pendamping peta">
+                        <button
+                          type="button"
+                          onClick={() => setDualChartMode("yi")}
+                          className={`min-h-9 rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
+                            dualChartMode === "yi"
+                              ? "bg-[var(--brand-pine)] text-white"
+                              : "bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
+                          }`}
+                        >
+                          Skor Akhir Y<sub>i</sub>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDualChartMode("butterfly")}
+                          className={`min-h-9 rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
+                            dualChartMode === "butterfly"
+                              ? "bg-[var(--brand-pine)] text-white"
+                              : "bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
+                          }`}
+                        >
+                          Benefit vs Cost
+                        </button>
+                      </div>
+                    </div>
+
+                    {dualChartMode === "yi" ? (
+                      <DivergingYiChart
+                        results={travelerEvaluation.visibleResults}
+                        selectedCode={traveler.selectedHotelCode}
+                        onSelectHotel={(code) => setSelectedHotelCode(code)}
+                        title="Perbandingan Visual Skor MOORA (Yi)"
+                        compact
+                      />
+                    ) : (
+                      <BenefitCostButterflyChart
+                        results={travelerEvaluation.visibleResults}
+                        selectedCode={traveler.selectedHotelCode}
+                        onSelectHotel={(code) => setSelectedHotelCode(code)}
+                        title="Komposisi Benefit (+) vs Cost (-)"
+                        compact
+                      />
+                    )}
+                  </div>
+                )}
+
+                {visualTab === "chart" && (
                   <DivergingYiChart
                     results={travelerEvaluation.visibleResults}
                     selectedCode={traveler.selectedHotelCode}
                     onSelectHotel={(code) => setSelectedHotelCode(code)}
                     title="Perbandingan Visual Skor MOORA (Yi)"
-                    compact={visualTab === "both"}
+                  />
+                )}
+
+                {visualTab === "butterfly" && (
+                  <BenefitCostButterflyChart
+                    results={travelerEvaluation.visibleResults}
+                    selectedCode={traveler.selectedHotelCode}
+                    onSelectHotel={(code) => setSelectedHotelCode(code)}
+                    title="Grafik Perbandingan Benefit (+) vs Cost (-) MOORA"
                   />
                 )}
               </div>
@@ -362,9 +531,28 @@ export function TravelerPage() {
             results={travelerEvaluation.visibleResults}
             selectedCode={traveler.selectedHotelCode}
             onSelectHotel={(code) => setSelectedHotelCode(code)}
+            onOpenDetail={handleOpenDetail}
+          />
+
+          <MonthlyFluctuationPanel
+            baseHotels={bootstrap.hotels}
+            periods={bootstrap.periods}
+            weights={activeWeightsForTrend}
+            selectedPeriodKey={selectedPeriodKey}
+            onSelectPeriod={(key) => setSelectedPeriodKey(key)}
+            selectedHotelCode={traveler.selectedHotelCode}
+            onSelectHotel={(code) => setSelectedHotelCode(code)}
           />
         </div>
       </div>
+
+      <HotelDetailModal
+        item={detailHotelItem}
+        allVisibleResults={travelerEvaluation.visibleResults}
+        onClose={() => setDetailHotelCode(null)}
+        onSelectHotelCode={(code) => handleOpenDetail(code)}
+        onOpenAudit={() => navigate("/audit")}
+      />
     </div>
   );
 }

@@ -7,11 +7,13 @@ import {
   MapPin,
   Minus,
   Navigation,
+  Route,
 } from 'lucide-react';
 import { formatDecimal4, formatRupiah } from '@shared/moora.ts';
 import { CRITERIA_DEFINITIONS, FACILITY_CATALOG } from '@shared/rubric.ts';
 import type { MooraHotelResult } from '@shared/types.ts';
 import { useAppState } from '../context/AppStateContext.tsx';
+import { getGoogleMapsDirectionsUrl } from '../lib/hotelDossier.ts';
 import { getHotelVisualProfile } from '../lib/hotelVisuals.ts';
 
 function renderDeltaBadge(delta: number | null) {
@@ -52,12 +54,14 @@ interface HotelRankListProps {
   results: MooraHotelResult[];
   selectedCode: string | null;
   onSelectHotel: (code: string) => void;
+  onOpenDetail?: (code: string) => void;
 }
 
 export function HotelRankList({
   results,
   selectedCode,
   onSelectHotel,
+  onOpenDetail,
 }: HotelRankListProps) {
   const { navigate, setFilters } = useAppState();
   const [expandedCodes, setExpandedCodes] = useState<Record<string, boolean>>({});
@@ -267,18 +271,31 @@ export function HotelRankList({
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => toggleExpanded(item.hotel.code)}
-                  aria-expanded={isExpanded}
-                  className="min-h-11 inline-flex items-center gap-1 rounded-md px-2.5 py-2 font-semibold text-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]/70"
-                >
-                  <span>{isExpanded ? 'Tutup Rincian' : 'Rincian Skor & Fasilitas'}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
-                    aria-hidden="true"
-                  />
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {onOpenDetail && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDetail(item.hotel.code)}
+                      className="min-h-11 inline-flex items-center gap-1.5 rounded-md border border-[var(--brand-pine-border)] bg-[var(--brand-pine-soft)]/55 px-3 py-2 font-semibold text-[var(--brand-pine)] transition-colors hover:bg-[var(--brand-pine-soft)]"
+                    >
+                      <Route className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Detail &amp; Peta Rute</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => toggleExpanded(item.hotel.code)}
+                    aria-expanded={isExpanded}
+                    className="min-h-11 inline-flex items-center gap-1 rounded-md px-2.5 py-2 font-semibold text-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]/70"
+                  >
+                    <span>{isExpanded ? 'Tutup Rincian' : 'Rincian Skor & Fasilitas'}</span>
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
               </div>
 
               <div className="accordion-content" data-open={isExpanded}>
@@ -373,14 +390,23 @@ export function HotelRankList({
 
                     <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
                       <a
-                        href={`https://www.google.com/maps/search/?api=1&query=${item.hotel.latitude},${item.hotel.longitude}`}
+                        href={getGoogleMapsDirectionsUrl(item.hotel)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="min-h-11 inline-flex items-center gap-1 rounded-md px-2.5 py-2 font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
                       >
-                        Buka di Google Maps
+                        Rute di Google Maps
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       </a>
+                      {onOpenDetail && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenDetail(item.hotel.code)}
+                          className="min-h-11 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
+                        >
+                          Buka Modal Detail
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => navigate('/audit')}

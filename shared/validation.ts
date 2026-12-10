@@ -73,3 +73,44 @@ export function parseCustomWeightsParam(raw: string | undefined): [number, numbe
   if (sum !== 100) return null;
   return [parts[0]!, parts[1]!, parts[2]!, parts[3]!, parts[4]!];
 }
+
+export const periodCreateSchema = z.object({
+  periodKey: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Format periode harus YYYY-MM (contoh: 2027-02)'),
+  label: z
+    .string()
+    .trim()
+    .min(3, 'Label periode minimal 3 karakter')
+    .max(90, 'Label periode maksimal 90 karakter'),
+  sourceKind: z.enum(['simulation', 'observed']),
+  notes: z.string().trim().max(280, 'Catatan maksimal 280 karakter').optional().default(''),
+  copyFromPeriodKey: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/)
+    .optional(),
+});
+
+export const periodSnapshotInputSchema = z.object({
+  hotelCode: z.string().trim().min(2).max(16),
+  roomRateIdr: z.number().int('Tarif kamar harus bilangan bulat Rupiah').positive('Tarif kamar harus > 0'),
+  reviewRating: z.number().min(1.0, 'Rating minimal 1,0').max(5.0, 'Rating maksimal 5,0'),
+  starClass: z.number().int('Kelas bintang harus bilangan bulat').min(1).max(5),
+  facilities: z
+    .array(facilityEnum)
+    .transform((arr): FacilityKey[] => Array.from(new Set(arr))),
+});
+
+export const periodSnapshotsUpdateSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .min(3, 'Label periode minimal 3 karakter')
+    .max(90, 'Label periode maksimal 90 karakter')
+    .optional(),
+  sourceKind: z.enum(['baseline', 'simulation', 'observed']).optional(),
+  notes: z.string().trim().max(280, 'Catatan maksimal 280 karakter').optional(),
+  snapshots: z.array(periodSnapshotInputSchema).min(2, 'Minimal 2 snapshot hotel diperlukan'),
+});

@@ -2,11 +2,15 @@ import { calculateFacilityIndex, convertHotelToMatrixRow } from './rubric.ts';
 import type {
   CriterionCode,
   CriterionWeight,
+  EvaluationPeriod,
+  HotelMonthlyTrend,
   HotelRecord,
+  MonthlyTrendPoint,
   MooraAuditOutput,
   MooraHotelResult,
   MooraMode,
   MooraOptions,
+  PeriodRankSummary,
   RankReversalPair,
   TravelerEvaluationResult,
   TravelerFilters,
@@ -339,6 +343,96 @@ export function evaluateTravelerRecommendations(
     rankReversalDetected: rankReversals.length > 0,
     rankReversals,
   };
+}
+
+export function resolveHotelsForPeriod(
+  baseHotels: readonly HotelRecord[],
+  period: EvaluationPeriod | null | undefined,
+): HotelRecord[] {
+  if (!period) {
+    return [...baseHotels];
+  }
+  const snapshotMap = new Map(period.snapshots.map((s) => [s.hotelCode, s]));
+  return baseHotels.map((hotel) => {
+    const snap = snapshotMap.get(hotel.code);
+    if (!snap) {
+      return {
+        ...hotel,
+        dataObservedAt: period.periodKey,
+      };
+    }
+    return {
+      ...hotel,
+      roomRateIdr: snap.roomRateIdr,
+      reviewRating: snap.reviewRating,
+      starClass: snap.starClass,
+      facilities: [...snap.facilities].sort(),
+      dataObservedAt: period.periodKey,
+    };
+  });
+}
+
+export function computeMonthlyTrends(
+  baseHotels: readonly HotelRecord[],
+  periods: readonly EvaluationPeriod[],
+  weights: readonly CriterionWeight[],
+): {
+  periodSummaries: PeriodRankSummary[];
+  hotelTrends: HotelMonthlyTrend[];
+} {
+  const sortedPeriods = [...periods].sort((a, b) => a.periodKey.localeCompare(b.periodKey));
+  const periodSummaries: PeriodRankSummary[] = [];
+  const pointsByCode = new Map<string, MonthlyTrendPoint[]>();
+
+  for (const hotel of baseHotels) {
+    pointsByCode.set(hotel.code, []);
+  }
+
+  for (const period of sortedPeriods) {
+    const resolvedHotels = resolveHotelsForPeriod(baseHotels, period);
+    const audit = computeMoora(resolvedHotels, weights);
+    const top = audit.results[0];
+
+    periodSummaries.push({
+      periodKey: period.periodKey,
+      label: period.label,
+      sourceKind: period.sourceKind,
+      notes: period.notes,
+      topHotelCode: top?.hotel.code ?? '-',
+      topHotelName: top?.hotel.name ?? '-',
+      topYi: top?.yi ?? 0,
+      results: audit.results,
+    });
+
+    for (const res of audit.results) {
+      const list = pointsByCode.get(res.hotel.code) ?? [];
+      list.push({
+        periodKey: period.periodKey,
+        label: period.label,
+        sourceKind: period.sourceKind,
+        rank: res.rank,
+        yi: res.yi,
+        roomRateIdr: res.hotel.roomRateIdr,
+        reviewRating: res.hotel.reviewRating,
+        facilityIndex: res.facilityIndex,
+      });
+      pointsByCode.set(res.hotel.code, list);
+    }
+  }
+
+  const latestSummary = periodSummaries[periodSummaries.length - 1];
+  const orderCodes = latestSummary
+    ? latestSummary.results.map((r) => r.hotel.code)
+    : baseHotels.map((h) => h.code);
+  const nameByCode = new Map(baseHotels.map((h) => [h.code, h.name]));
+
+  const hotelTrends: HotelMonthlyTrend[] = orderCodes.map((code) => ({
+    hotelCode: code,
+    hotelName: nameByCode.get(code) ?? code,
+    points: pointsByCode.get(code) ?? [],
+  }));
+
+  return { periodSummaries, hotelTrends };
 }
 
 export function formatDecimal4(value: number): string {

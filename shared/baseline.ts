@@ -1,4 +1,4 @@
-import type { CriterionWeight, HotelRecord } from './types.ts';
+import type { CriterionWeight, EvaluationPeriod, HotelRecord, PeriodHotelSnapshot } from './types.ts';
 
 export const PAPER_DEFAULT_WEIGHTS: readonly CriterionWeight[] = [
   {
@@ -317,4 +317,79 @@ export const PAPER_ERRATA_NOTES: readonly string[] = [
   'Persamaan (4) halaman 12 mengasumsikan indeks 1..g adalah benefit, sedangkan Tabel 2 menetapkan C1 & C2 sebagai cost serta C3-C5 sebagai benefit.',
   'Tabel 3 halaman 9-10 dirapikan memakai interval rapat tanpa celah pada C2 ([1,5; 2,5), [2,5; 3,5), [3,5; 5,0]) dan C3 ([3,5; 4,0), [4,0; 4,3), [4,3; 4,6)), memakai skala rating 1,0-5,0 Google Maps, dan rubrik 8 fasilitas 100 poin pada C4.',
   'Bagian 2.4 halaman 11 diselaraskan bahwa konversi skala 1-5 dipakai untuk menyeragamkan atribut kualitatif fasilitas dengan atribut kuantitatif sebelum normalisasi vektor MOORA.',
+] as const;
+
+export const DEFAULT_PERIOD_KEY = '2026-11';
+
+const DEC_2026_OVERRIDES: Readonly<Record<string, { roomRateIdr: number; reviewRating: number }>> = {
+  A1: { roomRateIdr: 1_250_000, reviewRating: 4.7 },
+  A2: { roomRateIdr: 940_000, reviewRating: 4.6 },
+  A3: { roomRateIdr: 920_000, reviewRating: 4.5 },
+  A4: { roomRateIdr: 680_000, reviewRating: 4.5 },
+  A5: { roomRateIdr: 760_000, reviewRating: 4.6 },
+  A6: { roomRateIdr: 485_000, reviewRating: 4.6 },
+  A7: { roomRateIdr: 420_000, reviewRating: 4.3 },
+  A8: { roomRateIdr: 1_050_000, reviewRating: 4.5 },
+  A9: { roomRateIdr: 610_000, reviewRating: 4.5 },
+  A10: { roomRateIdr: 340_000, reviewRating: 4.5 },
+};
+
+const JAN_2027_OVERRIDES: Readonly<Record<string, { roomRateIdr: number; reviewRating: number }>> = {
+  A1: { roomRateIdr: 890_000, reviewRating: 4.7 },
+  A2: { roomRateIdr: 740_000, reviewRating: 4.5 },
+  A3: { roomRateIdr: 750_000, reviewRating: 4.5 },
+  A4: { roomRateIdr: 520_000, reviewRating: 4.5 },
+  A5: { roomRateIdr: 590_000, reviewRating: 4.5 },
+  A6: { roomRateIdr: 510_000, reviewRating: 4.3 },
+  A7: { roomRateIdr: 390_000, reviewRating: 4.2 },
+  A8: { roomRateIdr: 495_000, reviewRating: 4.7 },
+  A9: { roomRateIdr: 480_000, reviewRating: 4.6 },
+  A10: { roomRateIdr: 310_000, reviewRating: 4.4 },
+};
+
+function buildSnapshotsFromOverrides(
+  periodKey: string,
+  overrides?: Readonly<Record<string, { roomRateIdr: number; reviewRating: number }>>,
+): PeriodHotelSnapshot[] {
+  return PAPER_BASELINE_HOTELS.map((hotel) => {
+    const patch = overrides?.[hotel.code];
+    return {
+      periodKey,
+      hotelCode: hotel.code,
+      roomRateIdr: patch?.roomRateIdr ?? hotel.roomRateIdr,
+      reviewRating: patch?.reviewRating ?? hotel.reviewRating,
+      starClass: hotel.starClass,
+      facilities: [...hotel.facilities],
+    };
+  });
+}
+
+export const INITIAL_EVALUATION_PERIODS: readonly EvaluationPeriod[] = [
+  {
+    periodKey: '2026-11',
+    label: 'November 2026 (Baseline Artikel)',
+    sourceKind: 'baseline',
+    notes: 'Data observasi baseline artikel Kelompok 4 SI24A (peringkat #1: A3 Novotel Karawang).',
+    snapshots: buildSnapshotsFromOverrides('2026-11'),
+    createdAt: BASELINE_TIMESTAMP,
+    updatedAt: BASELINE_TIMESTAMP,
+  },
+  {
+    periodKey: '2026-12',
+    label: 'Desember 2026 (Simulasi High Season Nataru)',
+    sourceKind: 'simulation',
+    notes: 'Skenario simulasi lonjakan tarif akhir tahun pada hotel besar, sementara A6 Favehotel menjaga tarif terjangkau dengan rating 4,6.',
+    snapshots: buildSnapshotsFromOverrides('2026-12', DEC_2026_OVERRIDES),
+    createdAt: BASELINE_TIMESTAMP,
+    updatedAt: BASELINE_TIMESTAMP,
+  },
+  {
+    periodKey: '2027-01',
+    label: 'Januari 2027 (Simulasi Promo Awal Tahun)',
+    sourceKind: 'simulation',
+    notes: 'Skenario simulasi tarif promo korporat awal tahun: A8 Delonix dan A9 Batiqa menurunkan tarif dengan rating ulasan tinggi.',
+    snapshots: buildSnapshotsFromOverrides('2027-01', JAN_2027_OVERRIDES),
+    createdAt: BASELINE_TIMESTAMP,
+    updatedAt: BASELINE_TIMESTAMP,
+  },
 ] as const;

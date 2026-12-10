@@ -1,12 +1,16 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { DEFAULT_PERIOD_KEY } from '../../../shared/baseline.ts';
 import type {
   AttributeType,
   CriterionCode,
   CriterionWeight,
+  EvaluationPeriod,
   FacilityKey,
   HotelInput,
   HotelRecord,
+  PeriodHotelSnapshot,
+  PeriodSourceKind,
   RevisionMeta,
   TollGateName,
 } from '../../../shared/types.ts';
@@ -401,4 +405,272 @@ export function getDbHealth(db: DatabaseSync, distClientReady: boolean): DbHealt
     hotelCount: hc.cnt,
     distClientReady,
   };
+}
+
+interface RawPeriodRow extends Record<string, unknown> {
+  period_key: string;
+  label: string;
+  source_kind: PeriodSourceKind;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RawPeriodSnapshotRow extends Record<string, unknown> {
+  period_key: string;
+  hotel_code: string;
+  room_rate_idr: number;
+  review_rating: number;
+  star_class: number;
+  facilities_json: string;
+}
+
+function parseFacilitiesJson(raw: string): FacilityKey[] {
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? (arr as FacilityKey[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function mapPeriodRow(
+  row: RawPeriodRow,
+  snapshots: PeriodHotelSnapshot[],
+): EvaluationPeriod {
+  return {
+    periodKey: row.period_key,
+    label: row.label,
+    sourceKind: row.source_kind,
+    notes: row.notes,
+    snapshots: [...snapshots].sort((a, b) =>
+      a.hotelCode.localeCompare(b.hotelCode, 'en', { numeric: true }),
+    ),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function getAllEvaluationPeriods(db: DatabaseSync): EvaluationPeriod[] {
+  const periodRows = cloneRows<RawPeriodRow>(
+    db.prepare('SELECT * FROM evaluation_periods ORDER BY period_key ASC').all(),
+  );
+  const snapRows = cloneRows<RawPeriodSnapshotRow>(
+    db.prepare('SELECT * FROM period_hotel_snapshots ORDER BY period_key ASC, hotel_code ASC').all(),
+  );
+
+  const snapMap = new Map<string, PeriodHotelSnapshot[]>();
+  for (const s of snapRows) {
+    const mapped: PeriodHotelSnapshot = {
+      periodKey: s.period_key,
+      hotelCode: s.hotel_code,
+      roomRateIdr: s.room_rate_idr,
+      reviewRating: s.review_rating,
+      starClass: s.star_class,
+      facilities: parseFacilitiesJson(s.facilities_json),
+    };
+    const arr = snapMap.get(s.period_key);
+    if (arr) {
+      arr.push(mapped);
+    } else {
+      snapMap.set(s.period_key, [mapped]);
+    }
+  }
+
+  return periodRows.map((p) => mapPeriodRow(p, snapMap.get(p.period_key) ?? []));
+}
+
+export function getEvaluationPeriodByKey(
+  db: DatabaseSync,
+  periodKey: string,
+): EvaluationPeriod | null {
+  const row = db
+    .prepare('SELECT * FROM evaluation_periods WHERE period_key = ?')
+    .get(periodKey);
+  if (!row) return null;
+  const periodRow = cloneRow<RawPeriodRow>(row);
+  const snapRows = cloneRows<RawPeriodSnapshotRow>(
+    db
+      .prepare('SELECT * FROM period_hotel_snapshots WHERE period_key = ? ORDER BY hotel_code ASC')
+      .all(periodKey),
+  );
+  return mapPeriodRow(
+    periodRow,
+    snapRows.map((s) => ({
+      periodKey: s.period_key,
+      hotelCode: s.hotel_code,
+      roomRateIdr: s.room_rate_idr,
+      reviewRating: s.review_rating,
+      starClass: s.star_class,
+      facilities: parseFacilitiesJson(s.facilities_json),
+    })),
+  );
+}
+
+export function createEvaluationPeriod(
+  db: DatabaseSync,
+  input: {
+    periodKey: string;
+    label: string;
+    sourceKind: 'simulation' | 'observed';
+    notes?: string;
+    copyFromPeriodKey?: string;
+  },
+): EvaluationPeriod {
+  return runInTransaction(db, () => {
+    const existing = getEvaluationPeriodByKey(db, input.periodKey);
+    if (existing) {
+      throw new ConflictError(
+        `Periode bulan ${input.periodKey} sudah terdaftar.`,
+        'PERIOD_EXISTS',
+      );
+    }
+
+    const baseHotels = getAllHotelsWithFacilities(db);
+    const sourcePeriod = input.copyFromPeriodKey
+      ? getEvaluationPeriodByKey(db, input.copyFromPeriodKey)
+      : null;
+    const sourceMap = new Map(
+      (sourcePeriod?.snapshots ?? []).map((s) => [s.hotelCode, s]),
+    );
+
+    db.prepare(
+      `INSERT INTO evaluation_periods (period_key, label, source_kind, notes)
+       VALUES (?, ?, ?, ?)`,
+    ).run(input.periodKey, input.label, input.sourceKind, input.notes ?? '');
+
+    const insertSnap = db.prepare(
+      `INSERT INTO period_hotel_snapshots (
+        period_key, hotel_code, room_rate_idr, review_rating, star_class, facilities_json
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
+    );
+
+    for (const hotel of baseHotels) {
+      const copied = sourceMap.get(hotel.code);
+      insertSnap.run(
+        input.periodKey,
+        hotel.code,
+        copied?.roomRateIdr ?? hotel.roomRateIdr,
+        copied?.reviewRating ?? hotel.reviewRating,
+        copied?.starClass ?? hotel.starClass,
+        JSON.stringify([...(copied?.facilities ?? hotel.facilities)].sort()),
+      );
+    }
+
+    const maxHotelNum = getCurrentMaxHotelNum(db);
+    recordRevision(
+      db,
+      'period_create',
+      `Menambah periode evaluasi ${input.periodKey} (${input.label})`,
+      maxHotelNum,
+    );
+    return getEvaluationPeriodByKey(db, input.periodKey)!;
+  });
+}
+
+export function updateEvaluationPeriodSnapshots(
+  db: DatabaseSync,
+  periodKey: string,
+  input: {
+    label?: string;
+    sourceKind?: PeriodSourceKind;
+    notes?: string;
+    snapshots: Array<{
+      hotelCode: string;
+      roomRateIdr: number;
+      reviewRating: number;
+      starClass: number;
+      facilities: FacilityKey[];
+    }>;
+  },
+): EvaluationPeriod | null {
+  return runInTransaction(db, () => {
+    const existing = getEvaluationPeriodByKey(db, periodKey);
+    if (!existing) return null;
+
+    if (periodKey === DEFAULT_PERIOD_KEY) {
+      throw new ConflictError(
+        'Periode 2026-11 dikunci sebagai Baseline Artikel. Buat atau pilih periode bulan lain untuk simulasi atau observasi baru.',
+        'BASELINE_PERIOD_LOCKED',
+      );
+    }
+
+    const nextLabel = input.label ?? existing.label;
+    const nextSourceKind =
+      input.sourceKind && input.sourceKind !== 'baseline'
+        ? input.sourceKind
+        : existing.sourceKind;
+    const nextNotes = input.notes ?? existing.notes;
+
+    db.prepare(
+      `UPDATE evaluation_periods
+       SET label = ?, source_kind = ?, notes = ?, updated_at = datetime('now')
+       WHERE period_key = ?`,
+    ).run(nextLabel, nextSourceKind, nextNotes, periodKey);
+
+    const upsertSnap = db.prepare(
+      `INSERT INTO period_hotel_snapshots (
+        period_key, hotel_code, room_rate_idr, review_rating, star_class, facilities_json
+      ) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(period_key, hotel_code) DO UPDATE SET
+        room_rate_idr = excluded.room_rate_idr,
+        review_rating = excluded.review_rating,
+        star_class = excluded.star_class,
+        facilities_json = excluded.facilities_json`,
+    );
+
+    for (const snap of input.snapshots) {
+      upsertSnap.run(
+        periodKey,
+        snap.hotelCode,
+        snap.roomRateIdr,
+        snap.reviewRating,
+        snap.starClass,
+        JSON.stringify([...new Set(snap.facilities)].sort()),
+      );
+    }
+
+    const maxHotelNum = getCurrentMaxHotelNum(db);
+    recordRevision(
+      db,
+      'period_update',
+      `Memperbarui data bulanan periode ${periodKey} (${nextLabel})`,
+      maxHotelNum,
+    );
+    return getEvaluationPeriodByKey(db, periodKey);
+  });
+}
+
+export function deleteEvaluationPeriod(db: DatabaseSync, periodKey: string): boolean {
+  return runInTransaction(db, () => {
+    if (periodKey === DEFAULT_PERIOD_KEY) {
+      throw new ConflictError(
+        'Periode baseline artikel 2026-11 tidak dapat dihapus.',
+        'BASELINE_PERIOD_LOCKED',
+      );
+    }
+
+    const existing = getEvaluationPeriodByKey(db, periodKey);
+    if (!existing) return false;
+
+    const totalPeriods = cloneRow<{ cnt: number }>(
+      db.prepare('SELECT COUNT(*) AS cnt FROM evaluation_periods').get(),
+    ).cnt;
+    if (totalPeriods <= 1) {
+      throw new ConflictError(
+        'Minimal 1 periode evaluasi harus tetap tersedia.',
+        'MIN_PERIODS_CONFLICT',
+      );
+    }
+
+    db.prepare('DELETE FROM evaluation_periods WHERE period_key = ?').run(periodKey);
+    const maxHotelNum = getCurrentMaxHotelNum(db);
+    recordRevision(
+      db,
+      'period_delete',
+      `Menghapus periode evaluasi ${periodKey} (${existing.label})`,
+      maxHotelNum,
+    );
+    return true;
+  });
 }

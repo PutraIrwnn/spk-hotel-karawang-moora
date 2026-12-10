@@ -5,9 +5,12 @@ import type {
   BootstrapPayload,
   CriterionCode,
   CriterionWeight,
+  EvaluationPeriod,
+  FacilityKey,
   HotelInput,
   HotelRecord,
   MooraAuditOutput,
+  PeriodSourceKind,
   RevisionMeta,
 } from '@shared/types.ts';
 
@@ -123,16 +126,67 @@ export function fetchAdminRevisions(): Promise<{ revisions: RevisionMeta[] }> {
   return requestJson<{ revisions: RevisionMeta[] }>('/api/admin/revisions');
 }
 
+export function createAdminPeriod(input: {
+  periodKey: string;
+  label: string;
+  sourceKind: 'simulation' | 'observed';
+  notes?: string;
+  copyFromPeriodKey?: string;
+}): Promise<EvaluationPeriod> {
+  return requestJson<EvaluationPeriod>('/api/admin/periods', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateAdminPeriodSnapshots(
+  periodKey: string,
+  input: {
+    label?: string;
+    sourceKind?: PeriodSourceKind;
+    notes?: string;
+    snapshots: Array<{
+      hotelCode: string;
+      roomRateIdr: number;
+      reviewRating: number;
+      starClass: number;
+      facilities: FacilityKey[];
+    }>;
+  },
+): Promise<EvaluationPeriod> {
+  return requestJson<EvaluationPeriod>(`/api/admin/periods/${encodeURIComponent(periodKey)}`, {
+    method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteAdminPeriod(periodKey: string): Promise<{ deleted: boolean; periodKey: string }> {
+  return requestJson<{ deleted: boolean; periodKey: string }>(
+    `/api/admin/periods/${encodeURIComponent(periodKey)}`,
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
 export type AuditApiResponse = MooraAuditOutput & {
   source: AuditSource;
+  periodKey?: string | null;
   revId: number;
   checksum: string;
 };
 
-export function fetchMooraAudit(source: AuditSource, weightsParam?: string): Promise<AuditApiResponse> {
+export function fetchMooraAudit(
+  source: AuditSource,
+  weightsParam?: string,
+  periodKey?: string,
+): Promise<AuditApiResponse> {
   const qs = new URLSearchParams({ source });
   if (source === 'custom' && weightsParam) {
     qs.set('weights', weightsParam);
+  }
+  if (source !== 'baseline' && periodKey) {
+    qs.set('period', periodKey);
   }
   return requestJson<AuditApiResponse>(`/api/moora/audit?${qs.toString()}`);
 }
@@ -142,6 +196,7 @@ export function buildCsvExportUrl(params: {
   section: 'all' | 'ranking' | 'matrix_x' | 'matrix_norm' | 'matrix_weighted';
   source: AuditSource;
   weightsParam?: string;
+  periodKey?: string;
 }): string {
   const qs = new URLSearchParams({
     delimiter: params.delimiter,
@@ -150,6 +205,9 @@ export function buildCsvExportUrl(params: {
   });
   if (params.source === 'custom' && params.weightsParam) {
     qs.set('weights', params.weightsParam);
+  }
+  if (params.source !== 'baseline' && params.periodKey) {
+    qs.set('period', params.periodKey);
   }
   return `/api/moora/export.csv?${qs.toString()}`;
 }

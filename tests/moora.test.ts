@@ -9,7 +9,7 @@ import {
   convertStarClassToScale,
   convertHotelToMatrixRow,
 } from '../shared/rubric.ts';
-import { PAPER_BASELINE_HOTELS, PAPER_DEFAULT_WEIGHTS } from '../shared/baseline.ts';
+import { INITIAL_EVALUATION_PERIODS, PAPER_BASELINE_HOTELS, PAPER_DEFAULT_WEIGHTS } from '../shared/baseline.ts';
 
 test('Table 3 conversion closes all boundary gaps deterministically', () => {
   assert.deepEqual(
@@ -64,9 +64,11 @@ test('Baseline A1..A10 dataset yields exact paper C4 indices and Matrix X rows',
 import {
   normalizePrioritySliders,
   computeMoora,
+  computeMonthlyTrends,
   evaluateTravelerRecommendations,
   formatDecimal4,
   formatRupiah,
+  resolveHotelsForPeriod,
 } from '../shared/moora.ts';
 import type { HotelRecord } from '../shared/types.ts';
 
@@ -219,6 +221,7 @@ test('evaluateTravelerRecommendations supports global_mask, fallback when m<2, a
 });
 
 import { projectKarawangCoordToSvg } from '../shared/rubric.ts';
+import { buildHotelDossier, getGoogleMapsDirectionsUrl } from '../client/src/lib/hotelDossier.ts';
 
 test('projectKarawangCoordToSvg places main corridor hotels inside bounds and clamps out-of-corridor coordinates', () => {
   const a3 = PAPER_BASELINE_HOTELS.find((h) => h.code === 'A3')!;
@@ -233,4 +236,80 @@ test('projectKarawangCoordToSvg places main corridor hotels inside bounds and cl
   assert.ok(cikampek.y >= 32 && cikampek.y <= 408);
   assert.equal(cikampek.x, 768);
   assert.equal(cikampek.y, 408);
+});
+
+test('buildHotelDossier produces factual breakdown, route waypoints, and directions URL for baseline and custom hotels', () => {
+  const audit = computeMoora(PAPER_BASELINE_HOTELS, PAPER_DEFAULT_WEIGHTS);
+  assert.equal(audit.results.length, 10);
+
+  for (const res of audit.results) {
+    const dossier = buildHotelDossier(res);
+    assert.equal(dossier.criteriaBreakdown.length, 5);
+    assert.ok(dossier.route.waypoints.length >= 3);
+    assert.equal(dossier.route.routeSteps.length, 3);
+    assert.ok(dossier.route.estimatedMinutes >= 3);
+    const dirUrl = new URL(dossier.route.directionsUrl);
+    assert.equal(dirUrl.searchParams.get('api'), '1');
+    assert.ok((dirUrl.searchParams.get('origin') ?? '').startsWith('Gerbang Tol Karawang '));
+    assert.equal(
+      dirUrl.searchParams.get('destination'),
+      `${res.hotel.name}, Karawang, Jawa Barat`,
+    );
+    assert.equal(dirUrl.searchParams.get('travelmode'), 'driving');
+    assert.ok(!dossier.route.accessReason.includes('\u2014'));
+    assert.ok(!dossier.facilityStrengthNote.includes('\u2014'));
+    for (const step of dossier.route.routeSteps) {
+      assert.ok(!step.label.includes('\u2014'));
+      assert.ok(!step.detail.includes('\u2014'));
+    }
+  }
+
+  const baseHotel = PAPER_BASELINE_HOTELS[0]!;
+  const customHotel: HotelRecord = {
+    ...baseHotel,
+    id: 99,
+    code: 'A11',
+    name: 'Hotel Uji Coba Karawang Timur',
+    area: 'Klari',
+    address: 'Jl. Raya Klari Km 6, Karawang',
+    tollDistanceKm: 2.8,
+    nearestTollGate: 'GT Karawang Timur',
+    latitude: -6.345,
+    longitude: 107.382,
+    isBaseline: false,
+  };
+  const customAudit = computeMoora([baseHotel, customHotel], PAPER_DEFAULT_WEIGHTS);
+  const customRes = customAudit.results.find((r) => r.hotel.code === 'A11')!;
+  const customDossier = buildHotelDossier(customRes);
+  assert.equal(customDossier.route.waypoints.length, 4);
+  assert.equal(customDossier.route.routeSteps.length, 3);
+  assert.equal(getGoogleMapsDirectionsUrl(customHotel), customDossier.route.directionsUrl);
+  const customUrl = new URL(customDossier.route.directionsUrl);
+  assert.equal(
+    customUrl.searchParams.get('origin'),
+    'Gerbang Tol Karawang Timur, Karawang, Jawa Barat',
+  );
+  assert.equal(customUrl.searchParams.get('destination'), '-6.345,107.382');
+});
+
+test('computeMonthlyTrends and resolveHotelsForPeriod produce fluctuating Rank #1 winners across 2026-11, 2026-12, and 2027-01', () => {
+  assert.equal(INITIAL_EVALUATION_PERIODS.length, 3);
+  const decResolved = resolveHotelsForPeriod(PAPER_BASELINE_HOTELS, INITIAL_EVALUATION_PERIODS[1]);
+  assert.equal(decResolved[0]!.dataObservedAt, '2026-12');
+
+  const { periodSummaries, hotelTrends } = computeMonthlyTrends(
+    PAPER_BASELINE_HOTELS,
+    INITIAL_EVALUATION_PERIODS,
+    PAPER_DEFAULT_WEIGHTS,
+  );
+  assert.equal(periodSummaries.length, 3);
+  assert.equal(hotelTrends.length, 10);
+  assert.deepEqual(
+    periodSummaries.map((p) => [p.periodKey, p.topHotelCode]),
+    [
+      ['2026-11', 'A3'],
+      ['2026-12', 'A6'],
+      ['2027-01', 'A8'],
+    ],
+  );
 });

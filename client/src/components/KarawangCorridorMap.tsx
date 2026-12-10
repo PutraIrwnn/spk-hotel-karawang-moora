@@ -1,13 +1,15 @@
-import { ExternalLink, MapPin, Navigation } from 'lucide-react';
+import { ExternalLink, MapPin, Navigation, Route } from 'lucide-react';
 import { formatDecimal4, formatRupiah } from '@shared/moora.ts';
 import { projectKarawangCoordToSvg, TOLL_GATES } from '@shared/rubric.ts';
 import type { MooraHotelResult } from '@shared/types.ts';
+import { getGoogleMapsDirectionsUrl } from '../lib/hotelDossier.ts';
 import { getHotelVisualProfile } from '../lib/hotelVisuals.ts';
 
 interface KarawangCorridorMapProps {
   results: MooraHotelResult[];
   selectedCode: string | null;
   onSelectHotel: (code: string) => void;
+  onOpenDetail?: (code: string) => void;
   compact?: boolean;
 }
 
@@ -119,6 +121,7 @@ export function KarawangCorridorMap({
   results,
   selectedCode,
   onSelectHotel,
+  onOpenDetail,
   compact = false,
 }: KarawangCorridorMapProps) {
   const placedPins = layoutMapPins(results);
@@ -504,15 +507,27 @@ export function KarawangCorridorMap({
                 </div>
               </div>
 
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${selectedItem.hotel.latitude},${selectedItem.hotel.longitude}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-11 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)] hover:text-[var(--brand-pine)]"
-              >
-                Buka di Google Maps
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              </a>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onOpenDetail && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDetail(selectedItem.hotel.code)}
+                    className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-pine)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
+                  >
+                    <Route className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Detail &amp; Rute</span>
+                  </button>
+                )}
+                <a
+                  href={getGoogleMapsDirectionsUrl(selectedItem.hotel)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-11 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)] hover:text-[var(--brand-pine)]"
+                >
+                  Rute Google Maps
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </a>
+              </div>
             </div>
           );
         })()

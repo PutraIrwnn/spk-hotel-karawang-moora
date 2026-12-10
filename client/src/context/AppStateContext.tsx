@@ -8,12 +8,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { evaluateTravelerRecommendations } from '@shared/moora.ts';
+import { evaluateTravelerRecommendations, resolveHotelsForPeriod } from '@shared/moora.ts';
 import { TRAVELER_PRESETS } from '@shared/rubric.ts';
 import type {
   AdminSessionState,
   BootstrapPayload,
   CriterionWeight,
+  EvaluationPeriod,
+  HotelRecord,
   MooraMode,
   TravelerEvaluationResult,
   TravelerFilters,
@@ -68,6 +70,10 @@ interface AppStateContextValue {
   setAdminSession: (session: AdminSessionState) => void;
   refreshBootstrap: () => Promise<void>;
   refreshAdminSession: () => Promise<void>;
+  selectedPeriodKey: string;
+  setSelectedPeriodKey: (periodKey: string) => void;
+  selectedPeriod: EvaluationPeriod | null;
+  activePeriodHotels: HotelRecord[];
   traveler: TravelerSessionState;
   travelerEvaluation: TravelerEvaluationResult | null;
   setPriorityAt: (index: 0 | 1 | 2 | 3 | 4, value: number) => void;
@@ -91,6 +97,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     authenticated: false,
     showDemoHint: false,
   });
+
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState<string>('2026-11');
 
   const [traveler, setTraveler] = useState<TravelerSessionState>({
     rawPriorities: [25, 20, 15, 25, 15],
@@ -220,18 +228,39 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     });
   }, [bootstrap]);
 
+  const selectedPeriod = useMemo<EvaluationPeriod | null>(() => {
+    if (!bootstrap || bootstrap.periods.length === 0) return null;
+    return (
+      bootstrap.periods.find((p) => p.periodKey === selectedPeriodKey) ??
+      bootstrap.periods.find((p) => p.periodKey === bootstrap.defaultPeriodKey) ??
+      bootstrap.periods[0] ??
+      null
+    );
+  }, [bootstrap, selectedPeriodKey]);
+
+  useEffect(() => {
+    if (selectedPeriod && selectedPeriod.periodKey !== selectedPeriodKey) {
+      setSelectedPeriodKey(selectedPeriod.periodKey);
+    }
+  }, [selectedPeriod, selectedPeriodKey]);
+
+  const activePeriodHotels = useMemo<HotelRecord[]>(() => {
+    if (!bootstrap) return [];
+    return resolveHotelsForPeriod(bootstrap.hotels, selectedPeriod);
+  }, [bootstrap, selectedPeriod]);
+
   const travelerEvaluation = useMemo<TravelerEvaluationResult | null>(() => {
-    if (!bootstrap || bootstrap.hotels.length === 0) {
+    if (!bootstrap || activePeriodHotels.length === 0) {
       return null;
     }
     return evaluateTravelerRecommendations(
-      bootstrap.hotels,
+      activePeriodHotels,
       traveler.rawPriorities,
       bootstrap.activeWeights,
       traveler.filters,
       traveler.requestedMode,
     );
-  }, [bootstrap, traveler.rawPriorities, traveler.filters, traveler.requestedMode]);
+  }, [bootstrap, activePeriodHotels, traveler.rawPriorities, traveler.filters, traveler.requestedMode]);
 
   useEffect(() => {
     if (!travelerEvaluation) {
@@ -258,6 +287,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setAdminSession,
       refreshBootstrap,
       refreshAdminSession,
+      selectedPeriodKey: selectedPeriod?.periodKey ?? selectedPeriodKey,
+      setSelectedPeriodKey,
+      selectedPeriod,
+      activePeriodHotels,
       traveler,
       travelerEvaluation,
       setPriorityAt,
@@ -276,6 +309,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       adminSession,
       refreshBootstrap,
       refreshAdminSession,
+      selectedPeriodKey,
+      selectedPeriod,
+      activePeriodHotels,
       traveler,
       travelerEvaluation,
       setPriorityAt,

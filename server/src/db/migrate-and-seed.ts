@@ -1,6 +1,10 @@
 import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { PAPER_BASELINE_HOTELS, PAPER_DEFAULT_WEIGHTS } from '../../../shared/baseline.ts';
+import {
+  INITIAL_EVALUATION_PERIODS,
+  PAPER_BASELINE_HOTELS,
+  PAPER_DEFAULT_WEIGHTS,
+} from '../../../shared/baseline.ts';
 import type { HotelRecord, RevisionMeta } from '../../../shared/types.ts';
 import { cloneRow, runInTransaction } from './connection.ts';
 import { computeCatalogChecksum, recordRevision } from './repository.ts';
@@ -75,6 +79,60 @@ CREATE TABLE IF NOT EXISTS workspace_revisions (
 );
 `;
 
+const SCHEMA_V2_DDL = `
+CREATE TABLE IF NOT EXISTS evaluation_periods (
+  period_key TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  source_kind TEXT NOT NULL CHECK (source_kind IN ('baseline', 'simulation', 'observed')),
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS period_hotel_snapshots (
+  period_key TEXT NOT NULL REFERENCES evaluation_periods(period_key) ON DELETE CASCADE,
+  hotel_code TEXT NOT NULL,
+  room_rate_idr INTEGER NOT NULL CHECK (room_rate_idr > 0),
+  review_rating REAL NOT NULL CHECK (review_rating >= 1.0 AND review_rating <= 5.0),
+  star_class INTEGER NOT NULL CHECK (star_class >= 1 AND star_class <= 5),
+  facilities_json TEXT NOT NULL,
+  PRIMARY KEY (period_key, hotel_code)
+);
+`;
+
+function insertInitialPeriods(db: DatabaseSync): void {
+  const insertPeriod = db.prepare(`
+    INSERT INTO evaluation_periods (period_key, label, source_kind, notes, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  const insertSnapshot = db.prepare(`
+    INSERT INTO period_hotel_snapshots (
+      period_key, hotel_code, room_rate_idr, review_rating, star_class, facilities_json
+    ) VALUES (?, ?, ?, ?, ?, ?)
+  `);
+
+  for (const period of INITIAL_EVALUATION_PERIODS) {
+    insertPeriod.run(
+      period.periodKey,
+      period.label,
+      period.sourceKind,
+      period.notes,
+      period.createdAt,
+      period.updatedAt,
+    );
+    for (const snap of period.snapshots) {
+      insertSnapshot.run(
+        period.periodKey,
+        snap.hotelCode,
+        snap.roomRateIdr,
+        snap.reviewRating,
+        snap.starClass,
+        JSON.stringify(snap.facilities),
+      );
+    }
+  }
+}
+
 function insertBaselineData(db: DatabaseSync): void {
   const insertWeight = db.prepare(`
     INSERT INTO criteria_weights (code, name, attr_type, weight_pct, paper_weight_pct, updated_at)
@@ -131,6 +189,14 @@ export function migrateAndSeed(
     });
   }
 
+  const postV1Row = cloneRow<{ user_version: number }>(db.prepare('PRAGMA user_version;').get());
+  if (postV1Row.user_version < 2) {
+    runInTransaction(db, () => {
+      db.exec(SCHEMA_V2_DDL);
+      db.exec('PRAGMA user_version = 2;');
+    });
+  }
+
   runInTransaction(db, () => {
     const adminCount = cloneRow<{ cnt: number }>(
       db.prepare('SELECT COUNT(*) AS cnt FROM admin_users').get(),
@@ -159,6 +225,13 @@ export function migrateAndSeed(
         recordRevision(db, 'seed_init', 'Inisialisasi dataset baseline artikel A1-A10 (25/20/15/25/15)', 10);
       }
     }
+
+    const periodCount = cloneRow<{ cnt: number }>(
+      db.prepare('SELECT COUNT(*) AS cnt FROM evaluation_periods').get(),
+    ).cnt;
+    if (periodCount === 0) {
+      insertInitialPeriods(db);
+    }
   });
 }
 
@@ -168,12 +241,15 @@ export function resetCatalogToBaseline(db: DatabaseSync): RevisionMeta {
       DELETE FROM hotel_facilities;
       DELETE FROM hotels;
       DELETE FROM criteria_weights;
+      DELETE FROM period_hotel_snapshots;
+      DELETE FROM evaluation_periods;
     `);
     insertBaselineData(db);
+    insertInitialPeriods(db);
     return recordRevision(
       db,
       'reset_baseline',
-      'Reset katalog hotel (A1-A10) dan bobot kriteria ke baseline artikel (25/20/15/25/15)',
+      'Reset katalog hotel (A1-A10), periode bulanan, dan bobot kriteria ke baseline artikel (25/20/15/25/15)',
       10,
     );
   });
