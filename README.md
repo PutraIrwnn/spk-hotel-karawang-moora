@@ -104,11 +104,3 @@ Salin `.env.example` menjadi `.env` bila ingin mengubah konfigurasi default:
 
 Hasil peringkat *golden baseline* (`A1–A10`, bobot `25/20/15/25/15%`):
 `#1 A3 Novotel (+0,1136)` > `#2 A6 Favehotel (+0,0773)` > `#3 A8 Delonix (+0,0603)` > `#4 A4 Brits (+0,0310)` > `#5 A2 Mercure (+0,0255)` > `#6 A5 Swiss-Belhotel (+0,0248)` > `#7 A9 Batiqa (+0,0177)` > `#8 A10 Front One Boutique (+0,0136)` > `#9 A1 Resinda (+0,0119)` > `#10 A7 Front One Akshaya (-0,0246)`.
-
-## 5 Catatan Perbaikan dari Artikel Kelompok 4 SI24A
-
-1. Halaman 3 naskah menyebut "lima penelitian terdahulu", sedangkan Tabel 1 memuat 15 referensi.
-2. Persamaan (1) halaman 11 tertulis `[x_ij]_{j x j}`; bentuk matematis yang tepat adalah matriks berordo `[x_ij]_{m x n}`.
-3. Persamaan (4) halaman 12 mengasumsikan indeks `1..g` selalu sebagai *benefit*, sedangkan Tabel 2 menetapkan `C1` & `C2` sebagai *cost* serta `C3–C5` sebagai *benefit* (sistem mengagregasi dinamis berdasarkan tipe atribut).
-4. Tabel 3 halaman 9–10 dirapikan memakai interval rapat tanpa celah pada `C2` (`[1,5; 2,5)`, `[2,5; 3,5)`, `[3,5; 5,0]`) dan `C3` (`[3,5; 4,0)`, `[4,0; 4,3)`, `[4,3; 4,6)`), memakai skala rating `1,0–5,0` Google Maps, serta rubrik 8 fasilitas berbobot total 100 poin pada `C4`.
-5. Bagian 2.4 halaman 11 diselaraskan bahwa konversi skala `1–5` dipakai untuk menyeragamkan atribut kualitatif fasilitas dengan atribut kuantitatif sebelum normalisasi vektor MOORA.
