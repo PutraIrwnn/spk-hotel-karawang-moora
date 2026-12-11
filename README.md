@@ -104,3 +104,27 @@ Salin `.env.example` menjadi `.env` bila ingin mengubah konfigurasi default:
 
 Hasil peringkat *golden baseline* (`A1–A10`, bobot `25/20/15/25/15%`):
 `#1 A3 Novotel (+0,1136)` > `#2 A6 Favehotel (+0,0773)` > `#3 A8 Delonix (+0,0603)` > `#4 A4 Brits (+0,0310)` > `#5 A2 Mercure (+0,0255)` > `#6 A5 Swiss-Belhotel (+0,0248)` > `#7 A9 Batiqa (+0,0177)` > `#8 A10 Front One Boutique (+0,0136)` > `#9 A1 Resinda (+0,0119)` > `#10 A7 Front One Akshaya (-0,0246)`.
+
+## Tampilan Aplikasi
+
+### 1. Dashboard Wisatawan & Podium Peringkat (`#01` Baseline)
+![Dashboard Wisatawan dan Podium Peringkat MOORA](screenshots/01-wisatawan-dashboard.png)
+
+### 2. Modal Detail Hotel, Foto Fasilitas & Peta Rute Gerbang Tol
+![Modal Detail Hotel dan Peta Rute ke Gerbang Tol](screenshots/02-detail-hotel-rute.png)
+
+### 3. Peta Koridor Tol Jakarta–Cikampek & Grafik Diverging Skor `Yi`
+![Peta Koridor Tol dan Grafik Diverging Skor Yi](screenshots/03-peta-koridor-dan-skor-yi.png)
+
+### 4. Grafik Perbandingan Kontribusi `Benefit (+)` vs `Cost (-)`
+![Grafik Butterfly Benefit vs Cost MOORA](screenshots/04-grafik-benefit-vs-cost.png)
+
+### 5. Fluktuasi Peringkat & Skor MOORA Antar-Bulan
+![Panel Fluktuasi Peringkat MOORA Antar-Bulan](screenshots/05-fluktuasi-bulanan.png)
+
+### 6. Halaman Audit Matematis MOORA (Matriks `X`, `R`, `V`, dan Pembagi Vektor)
+![Halaman Audit Matriks MOORA](screenshots/06-audit-moora.png)
+
+### 7. Panel Administrasi Katalog Hotel & Bobot Global
+![Panel Administrasi Katalog Hotel dan Bobot MOORA](screenshots/07-admin-panel.png)
+
