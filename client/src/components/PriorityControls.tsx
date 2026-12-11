@@ -1,11 +1,12 @@
-import { AlertTriangle, Check, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Check, RotateCcw, Users } from 'lucide-react';
 import { formatRupiah } from '@shared/moora.ts';
+import { GUEST_OCCUPANCY_OPTIONS } from '@shared/roomCatalog.ts';
 import {
   CRITERIA_DEFINITIONS,
   FACILITY_CATALOG,
   TRAVELER_PRESETS,
 } from '@shared/rubric.ts';
-import type { FacilityKey, TollGateName } from '@shared/types.ts';
+import type { FacilityKey, GuestOccupancyProfile, TollGateName } from '@shared/types.ts';
 import { useAppState } from '../context/AppStateContext.tsx';
 import { PresetVignette } from './PresetVignette.tsx';
 
@@ -15,6 +16,8 @@ const RATE_OPTIONS: readonly { label: string; value: number | null }[] = [
   { label: 'Maks. Rp 500.000', value: 500_000 },
   { label: 'Maks. Rp 700.000', value: 700_000 },
   { label: 'Maks. Rp 900.000', value: 900_000 },
+  { label: 'Maks. Rp 1.250.000', value: 1_250_000 },
+  { label: 'Maks. Rp 1.800.000', value: 1_800_000 },
 ];
 
 const STAR_OPTIONS: readonly { label: string; value: number }[] = [
@@ -49,6 +52,17 @@ export function PriorityControls() {
 
   const integerPcts = travelerEvaluation?.integerPcts ?? [25, 20, 15, 25, 15];
   const isAllZero = travelerEvaluation?.isAllZero ?? false;
+  const activeGuestProfile: GuestOccupancyProfile = traveler.filters.guestProfile ?? 'couple_2';
+
+  const handleSelectGuestProfile = (profile: GuestOccupancyProfile) => {
+    setFilters((prev) => ({
+      ...prev,
+      guestProfile: profile,
+      ...(profile === 'couple_2'
+        ? { requireSingleUnit: false, kidFriendlyOnly: false }
+        : {}),
+    }));
+  };
 
   return (
     <aside className="space-y-6" aria-label="Panel preferensi dan filter wisatawan">
@@ -196,6 +210,72 @@ export function PriorityControls() {
         </h2>
 
         <div className="mt-4 space-y-4">
+          <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
+              <Users className="h-3.5 w-3.5 text-[var(--brand-pine)]" aria-hidden="true" />
+              <span>Kapasitas Tamu &amp; Tipe Kamar</span>
+            </div>
+            <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+              {GUEST_OCCUPANCY_OPTIONS.map((opt) => {
+                const active = activeGuestProfile === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleSelectGuestProfile(opt.id)}
+                    className={`min-h-11 rounded-md border px-2.5 py-1.5 text-center text-xs font-semibold transition-colors ${
+                      active
+                        ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-white'
+                        : 'border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]'
+                    }`}
+                  >
+                    {opt.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+            {activeGuestProfile !== 'couple_2' && (
+              <div className="mt-2.5 space-y-2 border-t border-[var(--border-hairline)] pt-2.5">
+                <label className="min-h-11 flex items-center gap-2 rounded border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-2.5 py-2 text-xs text-[var(--ink-primary)]">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(traveler.filters.requireSingleUnit)}
+                    onChange={(e) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        requireSingleUnit: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-[var(--brand-pine)]"
+                  />
+                  <span>Wajib 1 unit kamar (Family Suite / Residence / Apartemen)</span>
+                </label>
+
+                {activeGuestProfile === 'family_kids' && (
+                  <label className="min-h-11 flex items-center gap-2 rounded border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-2.5 py-2 text-xs text-[var(--ink-primary)]">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(traveler.filters.kidFriendlyOnly)}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          kidFriendlyOnly: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-[var(--brand-pine)]"
+                    />
+                    <span>Hanya hotel ramah anak (kolam / fasilitas keluarga)</span>
+                  </label>
+                )}
+
+                <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                  Kriteria C1 (Tarif) otomatis mengevaluasi tarif efektif menginap untuk{' '}
+                  {activeGuestProfile === 'family_kids' ? 'keluarga & anak' : '4 tamu'}.
+                </p>
+              </div>
+            )}
+          </div>
+
           <div>
             <label
               htmlFor="filter-max-rate"

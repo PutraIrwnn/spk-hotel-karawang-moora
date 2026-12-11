@@ -327,6 +327,11 @@ export function TravelerPage() {
                   {topWinner.hotel.tollDistanceKm.toFixed(1).replace(".", ",")}{" "}
                   km ({topWinner.hotel.nearestTollGate})
                 </p>
+                {topWinner.roomOption && topWinner.roomOption.profile !== "couple_2" && (
+                  <p className="mt-1.5 inline-block rounded border border-[#5E8C79] bg-[#123B2B] px-2 py-0.5 text-[11px] font-semibold text-[#F7ECCF]">
+                    {topWinner.roomOption.roomTypeName} · {topWinner.roomOption.maxCapacityLabel}
+                  </p>
+                )}
 
                 {winnerVisual && (
                   <figure className="mt-3">

@@ -85,11 +85,28 @@ export interface ConversionRubricRow {
   scaleValue: 1 | 2 | 3 | 4 | 5;
 }
 
+export type GuestOccupancyProfile = 'couple_2' | 'family_kids' | 'group_4';
+
+export interface HotelRoomOption {
+  profile: GuestOccupancyProfile;
+  roomTypeName: string;
+  unitsRequired: 1 | 2;
+  maxCapacityLabel: string;
+  effectiveRateIdr: number;
+  baseStandardRateIdr: number;
+  kidFriendly: boolean;
+  kidPolicyNote: string;
+  sourceLabel: string;
+}
+
 export interface TravelerFilters {
   maxRateIdr: number | null;
   requiredFacilities: FacilityKey[];
   tollGate: TollGateName | 'ALL';
   minStars: number;
+  guestProfile?: GuestOccupancyProfile;
+  requireSingleUnit?: boolean;
+  kidFriendlyOnly?: boolean;
 }
 
 export interface TravelerPreset {
@@ -103,6 +120,7 @@ export type MooraMode = 'global_mask' | 'subset_renormalize';
 
 export interface MooraOptions {
   mode?: MooraMode;
+  rateScaleFactor?: number;
 }
 
 export interface MooraHotelResult {
@@ -117,6 +135,7 @@ export interface MooraHotelResult {
   rank: number;
   isTie: boolean;
   deltaVsDefault: number | null;
+  roomOption?: HotelRoomOption;
 }
 
 export interface RankReversalPair {

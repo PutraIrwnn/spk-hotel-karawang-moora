@@ -37,6 +37,9 @@ const DEFAULT_FILTERS: TravelerFilters = {
   requiredFacilities: [],
   tollGate: 'ALL',
   minStars: 0,
+  guestProfile: 'couple_2',
+  requireSingleUnit: false,
+  kidFriendlyOnly: false,
 };
 
 function parseRoute(pathname: string): AppRoute {
@@ -224,6 +227,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           requiredFacilities: [...filters.requiredFacilities],
           tollGate: filters.tollGate,
           minStars: filters.minStars,
+          guestProfile: filters.guestProfile ?? 'couple_2',
+          requireSingleUnit: Boolean(filters.requireSingleUnit),
+          kidFriendlyOnly: Boolean(filters.kidFriendlyOnly),
         },
         selectedHotelCode: null,
       }));

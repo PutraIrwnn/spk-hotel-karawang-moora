@@ -70,6 +70,7 @@ import {
   formatRupiah,
   resolveHotelsForPeriod,
 } from '../shared/moora.ts';
+import { resolveAllHotelRoomOptions, resolveHotelRoomOption } from '../shared/roomCatalog.ts';
 import type { HotelRecord } from '../shared/types.ts';
 
 test('Golden MOORA computation on baseline A1..A10 matches verified values', () => {
@@ -312,4 +313,128 @@ test('computeMonthlyTrends and resolveHotelsForPeriod produce fluctuating Rank #
       ['2027-01', 'A8'],
     ],
   );
+});
+
+test('Guest occupancy room catalog returns verified rates, proportional period scaling, custom fallback, and zero em-dashes', () => {
+  const byCode = new Map(PAPER_BASELINE_HOTELS.map((h) => [h.code, h]));
+
+  const a3Family = resolveHotelRoomOption(byCode.get('A3')!, 'family_kids');
+  assert.equal(a3Family.effectiveRateIdr, 680_000);
+  assert.equal(a3Family.unitsRequired, 1);
+  assert.equal(a3Family.kidFriendly, true);
+
+  const a7Group = resolveHotelRoomOption(byCode.get('A7')!, 'group_4');
+  assert.equal(a7Group.effectiveRateIdr, 720_000);
+  assert.equal(a7Group.unitsRequired, 1);
+
+  const a8Group = resolveHotelRoomOption(byCode.get('A8')!, 'group_4');
+  assert.equal(a8Group.effectiveRateIdr, 1_750_000);
+  assert.equal(a8Group.unitsRequired, 1);
+
+  const a10Group = resolveHotelRoomOption(byCode.get('A10')!, 'group_4');
+  assert.equal(a10Group.effectiveRateIdr, 590_000);
+  assert.equal(a10Group.unitsRequired, 2);
+  assert.equal(a10Group.kidFriendly, false);
+
+  for (const hotel of PAPER_BASELINE_HOTELS) {
+    const allOpts = resolveAllHotelRoomOptions(hotel);
+    for (const opt of Object.values(allOpts)) {
+      assert.ok(!opt.roomTypeName.includes('\u2014'));
+      assert.ok(!opt.maxCapacityLabel.includes('\u2014'));
+      assert.ok(!opt.kidPolicyNote.includes('\u2014'));
+      assert.ok(!opt.sourceLabel.includes('\u2014'));
+    }
+  }
+
+  // Monthly period scaling for 2026-12 (A3 rate rises to 920_000 in simulation)
+  const decHotels = resolveHotelsForPeriod(PAPER_BASELINE_HOTELS, INITIAL_EVALUATION_PERIODS[1]);
+  const a3Dec = decHotels.find((h) => h.code === 'A3')!;
+  const a3DecGroup = resolveHotelRoomOption(a3Dec, 'group_4');
+  assert.equal(a3DecGroup.baseStandardRateIdr, 920_000);
+  assert.ok(a3DecGroup.effectiveRateIdr > 1_250_000);
+
+  // Custom Admin hotel fallback (A11)
+  const customHotel: HotelRecord = {
+    ...byCode.get('A1')!,
+    id: 99,
+    code: 'A11',
+    name: 'Hotel Kustom Baru Karawang',
+    roomRateIdr: 500_000,
+    starClass: 4,
+    facilities: ['kolam_renang', 'wifi_cepat', 'parkir', 'fasilitas_premium'],
+    isBaseline: false,
+  };
+  const customGroup = resolveHotelRoomOption(customHotel, 'group_4');
+  assert.equal(customGroup.unitsRequired, 1);
+  assert.equal(customGroup.effectiveRateIdr, 1_000_000);
+  assert.equal(customGroup.kidFriendly, true);
+});
+
+test('evaluateTravelerRecommendations preserves baseline on couple_2 and dynamically evaluates family_kids & group_4', () => {
+  const coupleEval = evaluateTravelerRecommendations(
+    PAPER_BASELINE_HOTELS,
+    [25, 20, 15, 25, 15],
+    PAPER_DEFAULT_WEIGHTS,
+    {
+      maxRateIdr: null,
+      requiredFacilities: [],
+      tollGate: 'ALL',
+      minStars: 0,
+      guestProfile: 'couple_2',
+      requireSingleUnit: false,
+      kidFriendlyOnly: false,
+    },
+    'global_mask',
+  );
+  assert.equal(coupleEval.visibleResults[0]!.hotel.code, 'A3');
+  assert.equal(Number(coupleEval.visibleResults[0]!.yi.toFixed(4)), 0.1136);
+  assert.equal(Number(coupleEval.visibleResults[1]!.yi.toFixed(4)), 0.0773);
+  assert.equal(Number(coupleEval.visibleResults[2]!.yi.toFixed(4)), 0.0603);
+
+  // group_4 with requireSingleUnit: true -> exactly 5 single-unit hotels (A1, A3, A7, A8, A9)
+  const singleUnitGroupEval = evaluateTravelerRecommendations(
+    PAPER_BASELINE_HOTELS,
+    [25, 20, 15, 25, 15],
+    PAPER_DEFAULT_WEIGHTS,
+    {
+      maxRateIdr: null,
+      requiredFacilities: [],
+      tollGate: 'ALL',
+      minStars: 0,
+      guestProfile: 'group_4',
+      requireSingleUnit: true,
+      kidFriendlyOnly: false,
+    },
+    'global_mask',
+  );
+  const groupCodes = singleUnitGroupEval.visibleResults.map((r) => r.hotel.code).sort();
+  assert.deepEqual(groupCodes, ['A1', 'A3', 'A7', 'A8', 'A9']);
+
+  // family_kids with kidFriendlyOnly: true excludes A10 and scales C1 by 1.5x
+  const familyEval = evaluateTravelerRecommendations(
+    PAPER_BASELINE_HOTELS,
+    [25, 20, 15, 25, 15],
+    PAPER_DEFAULT_WEIGHTS,
+    {
+      maxRateIdr: null,
+      requiredFacilities: [],
+      tollGate: 'ALL',
+      minStars: 0,
+      guestProfile: 'family_kids',
+      requireSingleUnit: false,
+      kidFriendlyOnly: true,
+    },
+    'global_mask',
+  );
+  assert.equal(familyEval.filteredCount, 9);
+  assert.equal(
+    familyEval.visibleResults.some((r) => r.hotel.code === 'A10'),
+    false,
+  );
+  const a3Family = familyEval.visibleResults.find((r) => r.hotel.code === 'A3')!;
+  const a1Family = familyEval.visibleResults.find((r) => r.hotel.code === 'A1')!;
+  // 680_000 / 1.5 = 453_333 -> C1 scale 2; 1_850_000 / 1.5 = 1_233_333 -> C1 scale 5
+  assert.equal(a3Family.matrixX[0], 2);
+  assert.equal(a1Family.matrixX[0], 5);
+  assert.equal(a3Family.hotel.roomRateIdr, 680_000);
 });

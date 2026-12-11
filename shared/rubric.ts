@@ -251,8 +251,10 @@ export function convertStarClassToScale(starClass: number): 1 | 2 | 3 | 4 | 5 {
 
 export function convertHotelToMatrixRow(
   hotel: Pick<HotelRecord, 'roomRateIdr' | 'tollDistanceKm' | 'reviewRating' | 'facilities' | 'starClass'>,
+  rateScaleFactor = 1,
 ): [number, number, number, number, number] {
-  const c1 = convertRoomRateToScale(hotel.roomRateIdr);
+  const scaledRate = rateScaleFactor > 0 ? hotel.roomRateIdr / rateScaleFactor : hotel.roomRateIdr;
+  const c1 = convertRoomRateToScale(scaledRate);
   const c2 = convertTollDistanceToScale(hotel.tollDistanceKm);
   const c3 = convertRatingToScale(hotel.reviewRating);
   const c4 = convertFacilityIndexToScale(calculateFacilityIndex(hotel.facilities));

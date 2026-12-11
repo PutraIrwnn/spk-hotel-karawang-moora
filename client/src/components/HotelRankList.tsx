@@ -90,6 +90,9 @@ export function HotelRankList({
               requiredFacilities: [],
               tollGate: 'ALL',
               minStars: 0,
+              guestProfile: 'couple_2',
+              requireSingleUnit: false,
+              kidFriendlyOnly: false,
             })
           }
           className="min-h-11 mt-4 inline-flex items-center rounded-md bg-[var(--brand-pine)] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
@@ -201,6 +204,36 @@ export function HotelRankList({
                         Rating {item.hotel.reviewRating.toFixed(1).replace('.', ',')} · Bintang {item.hotel.starClass}
                       </span>
                     </div>
+
+                    {item.roomOption && item.roomOption.profile !== 'couple_2' && (
+                      <div
+                        className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]"
+                        title={item.roomOption.kidPolicyNote}
+                      >
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-bold ${
+                            item.roomOption.unitsRequired === 1
+                              ? 'bg-[var(--brand-pine-soft)] text-[var(--brand-pine)] border border-[var(--brand-pine-border)]'
+                              : 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber-ink)] border border-[var(--accent-amber)]'
+                          }`}
+                        >
+                          {item.roomOption.unitsRequired === 1 ? '1 Unit' : '2 Kamar'}
+                        </span>
+                        <span className="font-semibold text-[var(--ink-primary)]">
+                          {item.roomOption.roomTypeName}
+                        </span>
+                        <span className="text-[var(--ink-muted)]">·</span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-medium ${
+                            item.roomOption.kidFriendly
+                              ? 'bg-[var(--surface-muted)] text-[var(--ink-secondary)]'
+                              : 'bg-[var(--cost-terracotta-soft)] text-[var(--cost-terracotta)]'
+                          }`}
+                        >
+                          {item.roomOption.kidFriendly ? 'Ramah Anak' : 'Tanpa Kolam Anak'}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </button>
 

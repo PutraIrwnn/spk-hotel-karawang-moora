@@ -382,6 +382,9 @@ function formatRawCriterionValue(item: MooraHotelResult, code: CriterionCode): s
   const { hotel, facilityIndex } = item;
   switch (code) {
     case 'C1':
+      if (item.roomOption && item.roomOption.profile !== 'couple_2') {
+        return `${formatRupiah(hotel.roomRateIdr)} / malam (${item.roomOption.roomTypeName})`;
+      }
       return `${formatRupiah(hotel.roomRateIdr)} / malam`;
     case 'C2':
       return `${hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km (${hotel.nearestTollGate})`;

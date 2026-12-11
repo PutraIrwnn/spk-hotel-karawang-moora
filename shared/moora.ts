@@ -1,10 +1,13 @@
+import { getOccupancyRateScaleFactor, resolveHotelRoomOption } from './roomCatalog.ts';
 import { calculateFacilityIndex, convertHotelToMatrixRow } from './rubric.ts';
 import type {
   CriterionCode,
   CriterionWeight,
   EvaluationPeriod,
+  GuestOccupancyProfile,
   HotelMonthlyTrend,
   HotelRecord,
+  HotelRoomOption,
   MonthlyTrendPoint,
   MooraAuditOutput,
   MooraHotelResult,
@@ -92,9 +95,10 @@ function normalizeCriteriaOrder(weights: readonly CriterionWeight[]): CriterionW
 export function computeMoora(
   hotels: readonly HotelRecord[],
   weights: readonly CriterionWeight[],
-  _options?: MooraOptions,
+  options?: MooraOptions,
 ): MooraAuditOutput {
   const orderedCriteria = normalizeCriteriaOrder(weights);
+  const rateScaleFactor = options?.rateScaleFactor ?? 1;
   const weightSumPct = orderedCriteria.reduce((sum, c) => sum + c.weightPct, 0);
   if (Math.abs(weightSumPct / 100 - 1) > WEIGHT_SUM_EPSILON) {
     throw new Error(`Total bobot kriteria harus 100% (diterima ${weightSumPct}%).`);
@@ -117,7 +121,7 @@ export function computeMoora(
   const rows = hotels.map((hotel) => ({
     hotel,
     facilityIndex: calculateFacilityIndex(hotel.facilities),
-    matrixX: convertHotelToMatrixRow(hotel),
+    matrixX: convertHotelToMatrixRow(hotel, rateScaleFactor),
   }));
 
   const sqSums = [0, 0, 0, 0, 0];
@@ -232,7 +236,11 @@ export function applyWeightPctsToCriteria(
   }));
 }
 
-function matchesTravelerFilters(hotel: HotelRecord, filters: TravelerFilters): boolean {
+function matchesTravelerFilters(
+  hotel: HotelRecord,
+  filters: TravelerFilters,
+  roomOption?: HotelRoomOption,
+): boolean {
   if (filters.maxRateIdr !== null && hotel.roomRateIdr > filters.maxRateIdr) {
     return false;
   }
@@ -240,6 +248,12 @@ function matchesTravelerFilters(hotel: HotelRecord, filters: TravelerFilters): b
     return false;
   }
   if (hotel.starClass < filters.minStars) {
+    return false;
+  }
+  if (filters.requireSingleUnit && roomOption && roomOption.unitsRequired !== 1) {
+    return false;
+  }
+  if (filters.kidFriendlyOnly && roomOption && !roomOption.kidFriendly) {
     return false;
   }
   for (const req of filters.requiredFacilities) {
@@ -268,22 +282,40 @@ export function evaluateTravelerRecommendations(
   const { isAllZero, integerPcts, effectiveWeights } = normalizePrioritySliders(activeRawPriorities, fallbackPcts);
   const activeCriteria = applyWeightPctsToCriteria(orderedDefault, integerPcts);
 
+  const guestProfile: GuestOccupancyProfile = filters.guestProfile ?? 'couple_2';
+  const rateScaleFactor = getOccupancyRateScaleFactor(guestProfile);
+  const roomOptionByCode = new Map<string, HotelRoomOption>();
+  const adjustedHotels: HotelRecord[] = allHotels.map((hotel) => {
+    const roomOption = resolveHotelRoomOption(hotel, guestProfile);
+    roomOptionByCode.set(hotel.code, roomOption);
+    if (guestProfile === 'couple_2' || roomOption.effectiveRateIdr === hotel.roomRateIdr) {
+      return hotel;
+    }
+    return {
+      ...hotel,
+      roomRateIdr: roomOption.effectiveRateIdr,
+    };
+  });
+
   const defaultRankMap = new Map<string, number>();
-  const defaultAudit = computeMoora(allHotels, orderedDefault);
+  const defaultAudit = computeMoora(adjustedHotels, orderedDefault, { rateScaleFactor });
   for (const r of defaultAudit.results) {
     defaultRankMap.set(r.hotel.code, r.rank);
   }
 
-  const globalAudit = computeMoora(allHotels, activeCriteria);
+  const globalAudit = computeMoora(adjustedHotels, activeCriteria, { rateScaleFactor });
   const allGlobalResults: MooraHotelResult[] = globalAudit.results.map((r) => {
     const defaultRank = defaultRankMap.get(r.hotel.code) ?? null;
     return {
       ...r,
       deltaVsDefault: defaultRank === null ? null : defaultRank - r.rank,
+      roomOption: roomOptionByCode.get(r.hotel.code),
     };
   });
 
-  const filteredGlobal = allGlobalResults.filter((r) => matchesTravelerFilters(r.hotel, filters));
+  const filteredGlobal = allGlobalResults.filter((r) =>
+    matchesTravelerFilters(r.hotel, filters, r.roomOption),
+  );
   const filteredHotels = filteredGlobal.map((r) => r.hotel);
 
   let modeUsed: MooraMode = requestedMode;
@@ -299,7 +331,7 @@ export function evaluateTravelerRecommendations(
           ? 'Tidak ada hotel yang memenuhi filter; hitung ulang subset tidak dapat dijalankan.'
           : 'Hanya 1 hotel tersisa setelah filter; normalisasi ulang pada 1 hotel tidak bermakna sehingga sistem otomatis memakai normalisasi global.';
     } else {
-      const subsetAudit = computeMoora(filteredHotels, activeCriteria);
+      const subsetAudit = computeMoora(filteredHotels, activeCriteria, { rateScaleFactor });
       const globalRankByCode = new Map(allGlobalResults.map((r) => [r.hotel.code, r.rank]));
 
       visibleResults = subsetAudit.results.map((r) => {
@@ -307,6 +339,7 @@ export function evaluateTravelerRecommendations(
         return {
           ...r,
           deltaVsDefault: defaultRank === null ? null : defaultRank - r.rank,
+          roomOption: roomOptionByCode.get(r.hotel.code),
         };
       });
 

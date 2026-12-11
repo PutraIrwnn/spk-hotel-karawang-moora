@@ -9,6 +9,7 @@ import {
   MapPin,
   SlidersHorizontal,
   Sparkles,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -17,10 +18,12 @@ import {
   formatDecimal4,
   formatRupiah,
 } from '@shared/moora.ts';
+import { GUEST_OCCUPANCY_OPTIONS } from '@shared/roomCatalog.ts';
 import { FACILITY_CATALOG, TRAVELER_PRESETS } from '@shared/rubric.ts';
 import type {
   CriterionWeight,
   FacilityKey,
+  GuestOccupancyProfile,
   TollGateName,
   TravelerFilters,
 } from '@shared/types.ts';
@@ -39,32 +42,39 @@ interface TravelerOnboardingModalProps {
   onDismissToPage: () => void;
 }
 
-const TOTAL_WIZARD_STEPS = 4;
+const TOTAL_WIZARD_STEPS = 5;
 
 const STEP_META = [
   {
-    code: 'Langkah 1 dari 4',
+    code: 'Langkah 1 dari 5',
     title: 'Tujuan Menginap di Karawang',
     question: 'Halo! Keperluan menginap Anda di Karawang kali ini untuk apa?',
     helper:
       'Jawaban Anda otomatis mengatur proporsi bobot kriteria C1 sampai C5 pada perhitungan MOORA.',
   },
   {
-    code: 'Langkah 2 dari 4',
-    title: 'Batas Anggaran per Malam',
-    question: 'Berapa kisaran anggaran kamar per malam yang Anda siapkan?',
+    code: 'Langkah 2 dari 5',
+    title: 'Kapasitas Tamu & Tipe Kamar',
+    question: 'Siapa saja yang menginap dan kebutuhan kamarnya bagaimana?',
     helper:
-      'Hotel dengan tarif di atas batas anggaran akan disaring agar rekomendasi tetap sesuai kantong Anda.',
+      'Untuk keluarga membawa anak kecil atau rombongan 4 orang, tarif C1 otomatis memakai harga kamar keluarga, residence, atau 2 kamar standar.',
   },
   {
-    code: 'Langkah 3 dari 4',
+    code: 'Langkah 3 dari 5',
+    title: 'Batas Anggaran per Malam',
+    question: 'Berapa kisaran anggaran menginap per malam yang Anda siapkan?',
+    helper:
+      'Hotel dengan tarif melebihi batas anggaran akan disaring agar rekomendasi tetap sesuai rencana biaya Anda.',
+  },
+  {
+    code: 'Langkah 4 dari 5',
     title: 'Akses Gerbang Tol Terdekat',
     question: 'Apakah Anda mengincar akses dari gerbang tol tertentu?',
     helper:
       'Karawang dilayani dua gerbang tol utama pada koridor Tol Jakarta-Cikampek (KM 47 dan KM 54).',
   },
   {
-    code: 'Langkah 4 dari 4',
+    code: 'Langkah 5 dari 5',
     title: 'Kelas Bintang & Fasilitas Wajib',
     question: 'Ada kelas bintang minimal atau fasilitas wajib yang Anda butuhkan?',
     helper:
@@ -99,7 +109,7 @@ const PURPOSE_OPTIONS: readonly {
   },
 ];
 
-const BUDGET_OPTIONS: readonly {
+const BUDGET_OPTIONS_STANDARD: readonly {
   value: number | null;
   label: string;
   desc: string;
@@ -123,6 +133,33 @@ const BUDGET_OPTIONS: readonly {
     value: null,
     label: 'Bebas (Semua Tarif)',
     desc: 'Tampilkan seluruh hotel tanpa pembatasan harga maksimum.',
+  },
+];
+
+const BUDGET_OPTIONS_MULTI: readonly {
+  value: number | null;
+  label: string;
+  desc: string;
+}[] = [
+  {
+    value: 850_000,
+    label: 'Maksimal Rp 850.000 / malam',
+    desc: 'Cocok untuk Family Suite ekonomis, Apartment Suite, atau kamar kebijakan anak.',
+  },
+  {
+    value: 1_250_000,
+    label: 'Maksimal Rp 1.250.000 / malam',
+    desc: 'Menjangkau Suite bintang 4, Extra Bed, atau opsi 2 kamar hotel bisnis.',
+  },
+  {
+    value: 1_800_000,
+    label: 'Maksimal Rp 1.800.000 / malam',
+    desc: 'Mencakup 2-Bedroom Residence dan kamar connecting bintang 4.',
+  },
+  {
+    value: null,
+    label: 'Bebas (Semua Tarif)',
+    desc: 'Tampilkan seluruh opsi termasuk paket keluarga premium.',
   },
 ];
 
@@ -187,6 +224,9 @@ export function TravelerOnboardingModal({
     requiredFacilities: [],
     tollGate: 'ALL',
     minStars: 0,
+    guestProfile: 'couple_2',
+    requireSingleUnit: false,
+    kidFriendlyOnly: false,
   });
 
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -208,6 +248,9 @@ export function TravelerOnboardingModal({
         requiredFacilities: [...traveler.filters.requiredFacilities],
         tollGate: traveler.filters.tollGate,
         minStars: traveler.filters.minStars,
+        guestProfile: traveler.filters.guestProfile ?? 'couple_2',
+        requireSingleUnit: Boolean(traveler.filters.requireSingleUnit),
+        kidFriendlyOnly: Boolean(traveler.filters.kidFriendlyOnly),
       });
     }
     prevOpenRef.current = isOpen;
@@ -292,11 +335,30 @@ export function TravelerOnboardingModal({
       requiredFacilities: [],
       tollGate: 'ALL',
       minStars: 0,
+      guestProfile: draftFilters.guestProfile ?? 'couple_2',
+      requireSingleUnit: false,
+      kidFriendlyOnly: false,
     };
     setDraftFilters(relaxed);
     applyOnboardingPreferences({
       presetId: draftPresetId,
       filters: relaxed,
+    });
+  };
+
+  const handleSelectDraftGuestProfile = (nextProfile: GuestOccupancyProfile) => {
+    setDraftFilters((prev) => {
+      const prevProfile = prev.guestProfile ?? 'couple_2';
+      const switchedFamilyGroup =
+        (prevProfile === 'couple_2') !== (nextProfile === 'couple_2');
+      return {
+        ...prev,
+        guestProfile: nextProfile,
+        ...(switchedFamilyGroup ? { maxRateIdr: null } : {}),
+        ...(nextProfile === 'couple_2'
+          ? { requireSingleUnit: false, kidFriendlyOnly: false }
+          : {}),
+      };
     });
   };
 
@@ -307,6 +369,13 @@ export function TravelerOnboardingModal({
   const thirdPlace = visibleResults[2] ?? null;
   const winnerDossier = topWinner ? buildHotelDossier(topWinner) : null;
   const winnerVisual = topWinner ? getHotelVisualProfile(topWinner.hotel) : null;
+
+  const activeGuestProfile: GuestOccupancyProfile = draftFilters.guestProfile ?? 'couple_2';
+  const activeGuestMeta =
+    GUEST_OCCUPANCY_OPTIONS.find((o) => o.id === activeGuestProfile) ??
+    GUEST_OCCUPANCY_OPTIONS[0]!;
+  const activeBudgetOptions =
+    activeGuestProfile === 'couple_2' ? BUDGET_OPTIONS_STANDARD : BUDGET_OPTIONS_MULTI;
 
   const selectedBudgetLabel =
     draftFilters.maxRateIdr === null
@@ -363,7 +432,7 @@ export function TravelerOnboardingModal({
               </p>
 
               {/* Step Progress Bar */}
-              <div className="mt-3.5 grid grid-cols-4 gap-1.5" aria-hidden="true">
+              <div className="mt-3.5 grid grid-cols-5 gap-1.5" aria-hidden="true">
                 {Array.from({ length: TOTAL_WIZARD_STEPS }).map((_, idx) => (
                   <div
                     key={idx}
@@ -436,8 +505,97 @@ export function TravelerOnboardingModal({
               )}
 
               {stepIndex === 1 && (
+                <div className="space-y-4">
+                  <div className="space-y-2.5">
+                    {GUEST_OCCUPANCY_OPTIONS.map((opt) => {
+                      const active = activeGuestProfile === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleSelectDraftGuestProfile(opt.id)}
+                          className={`min-h-11 flex w-full items-center justify-between gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
+                            active
+                              ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-[var(--surface-paper)]'
+                              : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--brand-pine)] hover:bg-[var(--surface-muted)]'
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <Users
+                              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                                active ? 'text-[#F7ECCF]' : 'text-[var(--brand-pine)]'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <div>
+                              <div className="text-sm font-bold">{opt.label}</div>
+                              <div
+                                className={`mt-0.5 text-xs ${
+                                  active ? 'text-[#E4F1EB]' : 'text-[var(--ink-secondary)]'
+                                }`}
+                              >
+                                {opt.description}
+                              </div>
+                            </div>
+                          </div>
+                          {active && (
+                            <Check className="h-4 w-4 shrink-0 text-[#F7ECCF]" aria-hidden="true" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activeGuestProfile !== 'couple_2' && (
+                    <div className="space-y-2 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
+                        Preferensi Tambahan Kamar (Opsional)
+                      </span>
+                      <label className="min-h-11 flex items-center gap-2.5 rounded border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 text-xs text-[var(--ink-primary)]">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(draftFilters.requireSingleUnit)}
+                          onChange={(e) =>
+                            setDraftFilters((prev) => ({
+                              ...prev,
+                              requireSingleUnit: e.target.checked,
+                            }))
+                          }
+                          className="h-4 w-4 accent-[var(--brand-pine)]"
+                        />
+                        <span>
+                          Wajib 1 unit kamar besar (Family Suite / Residence / Apartemen, tidak
+                          pisah 2 kamar)
+                        </span>
+                      </label>
+
+                      {activeGuestProfile === 'family_kids' && (
+                        <label className="min-h-11 flex items-center gap-2.5 rounded border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 text-xs text-[var(--ink-primary)]">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(draftFilters.kidFriendlyOnly)}
+                            onChange={(e) =>
+                              setDraftFilters((prev) => ({
+                                ...prev,
+                                kidFriendlyOnly: e.target.checked,
+                              }))
+                            }
+                            className="h-4 w-4 accent-[var(--brand-pine)]"
+                          />
+                          <span>
+                            Hanya tampilkan hotel ramah anak (tersedia kolam renang / fasilitas
+                            keluarga)
+                          </span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {stepIndex === 2 && (
                 <div className="space-y-2.5">
-                  {BUDGET_OPTIONS.map((opt) => {
+                  {activeBudgetOptions.map((opt) => {
                     const active = draftFilters.maxRateIdr === opt.value;
                     return (
                       <button
@@ -479,7 +637,7 @@ export function TravelerOnboardingModal({
                 </div>
               )}
 
-              {stepIndex === 2 && (
+              {stepIndex === 3 && (
                 <div className="space-y-2.5">
                   {TOLL_OPTIONS.map((opt) => {
                     const active = draftFilters.tollGate === opt.value;
@@ -523,7 +681,7 @@ export function TravelerOnboardingModal({
                 </div>
               )}
 
-              {stepIndex === 3 && (
+              {stepIndex === 4 && (
                 <div className="space-y-5">
                   <div>
                     <span className="block text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
@@ -671,8 +829,11 @@ export function TravelerOnboardingModal({
                       : 'Belum Ada Hotel yang Cocok dengan Semua Filter'}
                   </h2>
                   <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                    Preferensi: <strong>{activePresetMeta.name}</strong> · {selectedBudgetLabel} ·{' '}
+                    Preferensi: <strong>{activePresetMeta.name}</strong> ·{' '}
+                    <strong>{activeGuestMeta.shortLabel}</strong> · {selectedBudgetLabel} ·{' '}
                     {selectedTollLabel}
+                    {draftFilters.requireSingleUnit ? ' · Wajib 1 unit' : ''}
+                    {draftFilters.kidFriendlyOnly ? ' · Ramah anak' : ''}
                     {draftFilters.minStars > 0 ? ` · Min. Bintang ${draftFilters.minStars}` : ''}
                     {draftFilters.requiredFacilities.length > 0
                       ? ` · ${draftFilters.requiredFacilities.length} fasilitas wajib`
@@ -725,6 +886,16 @@ export function TravelerOnboardingModal({
                         <p className="mt-0.5 text-xs text-[#E4F1EB]">
                           {topWinner.hotel.area} · Bintang {topWinner.hotel.starClass}
                         </p>
+                        {topWinner.roomOption && (
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="rounded bg-[#123B2B] px-2 py-0.5 font-bold text-[#F7ECCF] border border-[#5E8C79]">
+                              {topWinner.roomOption.unitsRequired === 1 ? '1 Unit' : '2 Kamar'}
+                            </span>
+                            <span className="font-semibold text-[#FCFBF7]">
+                              {topWinner.roomOption.roomTypeName}
+                            </span>
+                          </div>
+                        )}
 
                         <div className="num-tabular mt-3 grid grid-cols-2 gap-2 border-t border-[#5E8C79]/50 pt-3 text-xs">
                           <div>
@@ -821,6 +992,21 @@ export function TravelerOnboardingModal({
                           menit berkendara), sehingga beban <em>Cost</em> tetap terjaga ringan.
                         </span>
                       </li>
+                      {topWinner.roomOption && (
+                        <li className="flex items-start gap-2">
+                          <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-pine)]" />
+                          <span>
+                            <strong className="text-[var(--ink-primary)]">
+                              Kesesuaian Tipe Kamar &amp; Kebijakan Tamu ({activeGuestMeta.shortLabel}):
+                            </strong>{' '}
+                            Merekomendasikan tipe <strong>{topWinner.roomOption.roomTypeName}</strong> (
+                            {topWinner.roomOption.maxCapacityLabel}). {topWinner.roomOption.kidPolicyNote}{' '}
+                            <span className="text-[var(--ink-muted)]">
+                              (Sumber acuan: {topWinner.roomOption.sourceLabel}).
+                            </span>
+                          </span>
+                        </li>
+                      )}
                       <li className="flex items-start gap-2">
                         <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-pine)]" />
                         <span>

@@ -9,9 +9,11 @@ import {
   Navigation,
   Route,
   Star,
+  Users,
   X,
 } from 'lucide-react';
 import { formatDecimal4, formatRupiah } from '@shared/moora.ts';
+import { GUEST_OCCUPANCY_OPTIONS, resolveAllHotelRoomOptions } from '@shared/roomCatalog.ts';
 import { FACILITY_CATALOG } from '@shared/rubric.ts';
 import type { MooraHotelResult } from '@shared/types.ts';
 import { buildHotelDossier } from '../lib/hotelDossier.ts';
@@ -72,6 +74,12 @@ export function HotelDetailModal({
 
   const visual = getHotelVisualProfile(item.hotel);
   const dossier = buildHotelDossier(item);
+  const baseHotelForRooms = item.roomOption
+    ? { ...item.hotel, roomRateIdr: item.roomOption.baseStandardRateIdr }
+    : item.hotel;
+  const roomOptions = resolveAllHotelRoomOptions(baseHotelForRooms);
+  const activeGuestProfile = item.roomOption?.profile ?? 'couple_2';
+  const activeRoomOption = roomOptions[activeGuestProfile];
   const facilitySet = new Set(item.hotel.facilities);
   const currentIndex = allVisibleResults.findIndex((r) => r.hotel.code === item.hotel.code);
   const prevItem = currentIndex > 0 ? allVisibleResults[currentIndex - 1] ?? null : null;
@@ -402,6 +410,84 @@ export function HotelDetailModal({
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 </div>
+              </section>
+
+              {/* Opsi Tipe Kamar, Kapasitas Tamu & Kebijakan Anak */}
+              <section className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2">
+                  <div className="flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5 text-[var(--brand-pine)]" aria-hidden="true" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]">
+                      Opsi Kapasitas Kamar &amp; Kebijakan Anak
+                    </h3>
+                  </div>
+                  <span
+                    className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                      activeRoomOption.kidFriendly
+                        ? 'bg-[var(--brand-pine-soft)] text-[var(--brand-pine)] border border-[var(--brand-pine-border)]'
+                        : 'bg-[var(--cost-terracotta-soft)] text-[var(--cost-terracotta)] border border-[var(--cost-terracotta-border)]'
+                    }`}
+                  >
+                    {activeRoomOption.kidFriendly ? 'Ramah Anak' : 'Compact / Tanpa Kolam Anak'}
+                  </span>
+                </div>
+
+                <p className="mt-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  <strong className="text-[var(--ink-primary)]">Kebijakan &amp; catatan kamar:</strong>{' '}
+                  {activeRoomOption.kidPolicyNote}
+                </p>
+
+                <div className="mt-3 divide-y divide-[var(--border-hairline)] rounded border border-[var(--border-hairline)] bg-[var(--surface-paper)]">
+                  {GUEST_OCCUPANCY_OPTIONS.map((opt) => {
+                    const rowOpt = roomOptions[opt.id];
+                    const isSelected = activeGuestProfile === opt.id;
+                    return (
+                      <div
+                        key={opt.id}
+                        className={`flex flex-col gap-1 px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between ${
+                          isSelected ? 'bg-[var(--brand-pine-soft)]/55' : ''
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-[var(--ink-primary)]">
+                              {opt.shortLabel}
+                            </span>
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                rowOpt.unitsRequired === 1
+                                  ? 'bg-[var(--surface-muted)] text-[var(--brand-pine)]'
+                                  : 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber-ink)]'
+                              }`}
+                            >
+                              {rowOpt.unitsRequired === 1 ? '1 Unit' : '2 Kamar'}
+                            </span>
+                            {isSelected && (
+                              <span className="rounded bg-[var(--brand-pine)] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                Aktif
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[var(--ink-secondary)]">
+                            {rowOpt.roomTypeName} · {rowOpt.maxCapacityLabel}
+                          </p>
+                        </div>
+
+                        <div className="num-tabular shrink-0 text-left sm:text-right">
+                          <div className="font-bold text-[var(--ink-primary)]">
+                            {formatRupiah(rowOpt.effectiveRateIdr)}
+                          </div>
+                          <div className="text-[10px] text-[var(--ink-muted)]">per malam</div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <p className="mt-2 text-[11px] text-[var(--ink-muted)]">
+                  Referensi tipe kamar &amp; tarif acuan: {activeRoomOption.sourceLabel} (tarif riil
+                  bersifat dinamis mengikuti tanggal menginap).
+                </p>
               </section>
 
               {/* Detail 8 Indikator Fasilitas & Pendukung (C4) */}

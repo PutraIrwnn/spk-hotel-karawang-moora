@@ -41,10 +41,10 @@ export const WEBSITE_GUIDE_STEPS: readonly GuideTourStep[] = [
   {
     id: 'filters',
     targetId: 'strict-filters',
-    badge: 'Fitur 4 · Penyaringan & Mode MOORA',
-    title: 'Filter Ketat & Lingkup Normalisasi',
+    badge: 'Fitur 4 · Kapasitas, Filter & Mode MOORA',
+    title: 'Kapasitas Tamu, Filter Ketat & Normalisasi',
     description:
-      'Batasi hotel berdasarkan tarif maksimum, gerbang tol terdekat, kelas bintang, dan fasilitas wajib. Di bawahnya Anda juga bisa memilih mode Global Context atau Hitung Ulang Subset.',
+      'Pilih kapasitas kamar (Ber-2, Bawa Anak, atau Isi 4 Orang) agar perhitungan tarif menyesuaikan tipe kamar nyata, lalu batasi harga, gerbang tol, bintang, fasilitas wajib, serta mode Global vs Subset.',
     tip: 'Mode Global Context disarankan agar urutan peringkat tetap stabil bebas dari Rank Reversal.',
   },
   {
