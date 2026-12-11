@@ -52,6 +52,7 @@ export function Layout({ children }: { children: ReactNode }) {
             </button>
 
             <nav
+              data-tour-id="main-nav"
               aria-label="Navigasi utama"
               className="flex flex-wrap items-center gap-2"
             >

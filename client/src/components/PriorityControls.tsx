@@ -53,7 +53,7 @@ export function PriorityControls() {
   return (
     <aside className="space-y-6" aria-label="Panel preferensi dan filter wisatawan">
       {/* Swiss Equalizer Ledger: unboxed divide-y rows */}
-      <section className="ledger-section p-5">
+      <section data-tour-id="priority-weights" className="ledger-section p-5">
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
           <div>
             <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
@@ -190,7 +190,7 @@ export function PriorityControls() {
         </div>
       </section>
 
-      <section className="ledger-section p-5">
+      <section data-tour-id="strict-filters" className="ledger-section p-5">
         <h2 className="border-b border-[var(--border-hairline)] pb-3 font-display text-lg font-semibold text-[var(--ink-primary)]">
           Filter Ketat Kebutuhan
         </h2>

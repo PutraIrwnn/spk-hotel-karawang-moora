@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { AlertCircle, ArrowRightLeft, CalendarRange, Info } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertCircle, ArrowRightLeft, CalendarRange, Compass, Info, Sparkles } from "lucide-react";
 import { applyWeightPctsToCriteria, formatDecimal4, formatRupiah } from "@shared/moora.ts";
 import { CRITERIA_DEFINITIONS } from "@shared/rubric.ts";
 import { BenefitCostButterflyChart } from "../components/BenefitCostButterflyChart.tsx";
@@ -13,8 +13,31 @@ import {
   MonthlyFluctuationPanel,
 } from "../components/MonthlyFluctuationPanel.tsx";
 import { PriorityControls } from "../components/PriorityControls.tsx";
+import {
+  TravelerOnboardingModal,
+  type OnboardingModalMode,
+} from "../components/TravelerOnboardingModal.tsx";
+import { WebsiteGuideTour } from "../components/WebsiteGuideTour.tsx";
 import { useAppState } from "../context/AppStateContext.tsx";
 import { CORRIDOR_HERO_VISUAL, getHotelVisualProfile } from "../lib/hotelVisuals.ts";
+
+const ONBOARDING_STORAGE_KEY = "spk-karawang:onboarding-seen:v1";
+
+function readOnboardingSeen(): boolean {
+  try {
+    return window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markOnboardingSeen(): void {
+  try {
+    window.localStorage.setItem(ONBOARDING_STORAGE_KEY, "1");
+  } catch {
+    // Ignore storage quota or restricted mode failures
+  }
+}
 
 type VisualStageTab = "both" | "map" | "chart" | "butterfly";
 type DualChartMode = "yi" | "butterfly";
@@ -34,10 +57,37 @@ export function TravelerPage() {
   const [visualTab, setVisualTab] = useState<VisualStageTab>("both");
   const [dualChartMode, setDualChartMode] = useState<DualChartMode>("yi");
   const [detailHotelCode, setDetailHotelCode] = useState<string | null>(null);
+  const [onboardingMode, setOnboardingMode] = useState<OnboardingModalMode>("closed");
+  const [tourOpen, setTourOpen] = useState(false);
+
+  useEffect(() => {
+    if (!bootstrap || !travelerEvaluation) return;
+    if (!readOnboardingSeen()) {
+      setOnboardingMode("wizard");
+    }
+  }, [Boolean(bootstrap), Boolean(travelerEvaluation)]);
 
   if (!travelerEvaluation || !bootstrap) {
     return null;
   }
+
+  const handleDismissOnboarding = () => {
+    markOnboardingSeen();
+    setOnboardingMode("closed");
+  };
+
+  const handleStartTourFromOnboarding = () => {
+    markOnboardingSeen();
+    setOnboardingMode("closed");
+    setTourOpen(true);
+  };
+
+  const handleOpenDetailFromOnboarding = (code: string) => {
+    markOnboardingSeen();
+    setOnboardingMode("closed");
+    setSelectedHotelCode(code);
+    setDetailHotelCode(code);
+  };
 
   const activeWeightsForTrend = applyWeightPctsToCriteria(
     bootstrap.activeWeights,
@@ -59,12 +109,44 @@ export function TravelerPage() {
 
   return (
     <div className="space-y-8">
-      {/* Monthly Evaluation Period Selector Strip */}
-      {bootstrap.periods.length > 0 && (
-        <section
-          aria-label="Pemilih periode evaluasi bulanan"
-          className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-3"
-        >
+      {/* Quick Onboarding & Guide Strip + Monthly Evaluation Period Selector */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-muted)]/55 px-4 py-2.5 text-xs">
+          <span className="text-[var(--ink-secondary)]">
+            Butuh dibantu memilih hotel atau memahami cara kerja sistem?
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTourOpen(false);
+                setOnboardingMode("wizard");
+              }}
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-md border border-[var(--brand-pine)] bg-[var(--brand-pine)] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-[#F7ECCF]" aria-hidden="true" />
+              Asisten Pilih Hotel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOnboardingMode("closed");
+                setTourOpen(true);
+              }}
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3.5 py-2 text-xs font-bold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]"
+            >
+              <Compass className="h-3.5 w-3.5 text-[var(--brand-pine)]" aria-hidden="true" />
+              Panduan Web
+            </button>
+          </div>
+        </div>
+
+        {bootstrap.periods.length > 0 && (
+          <section
+            data-tour-id="period-strip"
+            aria-label="Pemilih periode evaluasi bulanan"
+            className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-3"
+          >
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-start gap-2.5">
               <CalendarRange
@@ -121,8 +203,9 @@ export function TravelerPage() {
               })}
             </div>
           </div>
-        </section>
-      )}
+          </section>
+        )}
+      </div>
 
       {/* Open Editorial Hero Spread paired directly with the Deep Pine #01 Podium Monolith */}
       <section className="grid grid-cols-1 gap-6 border-b border-[var(--border-hairline)] pb-7 lg:grid-cols-12 lg:items-stretch">
@@ -213,7 +296,10 @@ export function TravelerPage() {
         </div>
 
         {/* Single Focal Point: Dark Forest Pine Winner Monolith */}
-        <div className="monolith-pine flex flex-col justify-between p-5 sm:p-6 lg:col-span-5">
+        <div
+          data-tour-id="winner-monolith"
+          className="monolith-pine flex flex-col justify-between p-5 sm:p-6 lg:col-span-5"
+        >
           {topWinner ? (
             <>
               <div>
@@ -400,7 +486,7 @@ export function TravelerPage() {
 
           {/* Above-the-Fold Visual Atlas & Chart Stage */}
           {travelerEvaluation.visibleResults.length > 0 && (
-            <div className="space-y-4">
+            <div data-tour-id="visual-stage" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink-primary)] pb-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]">
                   Visualisasi Spasial &amp; Skor Optimasi
@@ -527,22 +613,24 @@ export function TravelerPage() {
             </div>
           )}
 
-          <HotelRankList
-            results={travelerEvaluation.visibleResults}
-            selectedCode={traveler.selectedHotelCode}
-            onSelectHotel={(code) => setSelectedHotelCode(code)}
-            onOpenDetail={handleOpenDetail}
-          />
+          <div data-tour-id="rank-and-fluctuation" className="space-y-6">
+            <HotelRankList
+              results={travelerEvaluation.visibleResults}
+              selectedCode={traveler.selectedHotelCode}
+              onSelectHotel={(code) => setSelectedHotelCode(code)}
+              onOpenDetail={handleOpenDetail}
+            />
 
-          <MonthlyFluctuationPanel
-            baseHotels={bootstrap.hotels}
-            periods={bootstrap.periods}
-            weights={activeWeightsForTrend}
-            selectedPeriodKey={selectedPeriodKey}
-            onSelectPeriod={(key) => setSelectedPeriodKey(key)}
-            selectedHotelCode={traveler.selectedHotelCode}
-            onSelectHotel={(code) => setSelectedHotelCode(code)}
-          />
+            <MonthlyFluctuationPanel
+              baseHotels={bootstrap.hotels}
+              periods={bootstrap.periods}
+              weights={activeWeightsForTrend}
+              selectedPeriodKey={selectedPeriodKey}
+              onSelectPeriod={(key) => setSelectedPeriodKey(key)}
+              selectedHotelCode={traveler.selectedHotelCode}
+              onSelectHotel={(code) => setSelectedHotelCode(code)}
+            />
+          </div>
         </div>
       </div>
 
@@ -553,6 +641,16 @@ export function TravelerPage() {
         onSelectHotelCode={(code) => handleOpenDetail(code)}
         onOpenAudit={() => navigate("/audit")}
       />
+
+      <TravelerOnboardingModal
+        mode={onboardingMode}
+        onModeChange={setOnboardingMode}
+        onCompleteAndStartTour={handleStartTourFromOnboarding}
+        onCompleteAndOpenDetail={handleOpenDetailFromOnboarding}
+        onDismissToPage={handleDismissOnboarding}
+      />
+
+      <WebsiteGuideTour open={tourOpen} onClose={() => setTourOpen(false)} />
     </div>
   );
 }

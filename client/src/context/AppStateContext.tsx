@@ -78,6 +78,10 @@ interface AppStateContextValue {
   travelerEvaluation: TravelerEvaluationResult | null;
   setPriorityAt: (index: 0 | 1 | 2 | 3 | 4, value: number) => void;
   applyPreset: (presetId: string) => void;
+  applyOnboardingPreferences: (payload: {
+    presetId: string;
+    filters: TravelerFilters;
+  }) => void;
   setFilters: (updater: TravelerFilters | ((prev: TravelerFilters) => TravelerFilters)) => void;
   setRequestedMode: (mode: MooraMode) => void;
   setSelectedHotelCode: (code: string | null) => void;
@@ -199,6 +203,34 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [bootstrap],
   );
 
+  const applyOnboardingPreferences = useCallback(
+    ({ presetId, filters }: { presetId: string; filters: TravelerFilters }) => {
+      const preset = TRAVELER_PRESETS.find((p) => p.id === presetId);
+      const nextWeights: [number, number, number, number, number] =
+        presetId === 'standar-aktif' && bootstrap
+          ? weightsToTuple(bootstrap.activeWeights)
+          : preset
+            ? ([...preset.weights] as [number, number, number, number, number])
+            : bootstrap
+              ? weightsToTuple(bootstrap.activeWeights)
+              : ([25, 20, 15, 25, 15] as [number, number, number, number, number]);
+
+      setTraveler((prev) => ({
+        ...prev,
+        rawPriorities: nextWeights,
+        activePresetId: preset ? preset.id : 'standar-aktif',
+        filters: {
+          maxRateIdr: filters.maxRateIdr,
+          requiredFacilities: [...filters.requiredFacilities],
+          tollGate: filters.tollGate,
+          minStars: filters.minStars,
+        },
+        selectedHotelCode: null,
+      }));
+    },
+    [bootstrap],
+  );
+
   const setFilters = useCallback(
     (updater: TravelerFilters | ((prev: TravelerFilters) => TravelerFilters)) => {
       setTraveler((prev) => ({
@@ -295,6 +327,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       travelerEvaluation,
       setPriorityAt,
       applyPreset,
+      applyOnboardingPreferences,
       setFilters,
       setRequestedMode,
       setSelectedHotelCode,
@@ -316,6 +349,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       travelerEvaluation,
       setPriorityAt,
       applyPreset,
+      applyOnboardingPreferences,
       setFilters,
       setRequestedMode,
       setSelectedHotelCode,

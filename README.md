@@ -5,6 +5,8 @@ Sistem Pendukung Keputusan (SPK) berbasis web untuk memilih hotel terbaik di Kab
 ## Fitur Utama (3 Permukaan)
 
 1. **Wisatawan (`/`)**
+   - **Asisten Preferensi Bertahap (`4 Langkah`) & Pop-up Hasil Rekomendasi:** Menyambut pengunjung baru lewat dialog bertahap (tujuan menginap, batas tarif, gerbang tol, kelas bintang/fasilitas wajib) dengan latar belakang *blur* terang, lalu menampilkan pop-up hasil rekomendasi `#01` beserta alasan matematis MOORA-nya.
+   - **Panduan / Tutorial Web Interaktif (`7 Langkah`):** Sorotan *spotlight* langkah demi langkah (`Oke, Lanjut`) untuk menjelaskan fungsi tiap fitur utama kepada pengguna maupun penguji.
    - Simulasi bobot prioritas dinamis (5 slider kriteria + 4 preset perjalanan: *Standar Aktif*, *Hemat Biaya*, *Bisnis & Akses Tol*, *Kenyamanan & Fasilitas*).
    - Filter ketat (batas tarif kamar, Gerbang Tol Karawang Barat/Timur, minimal bintang, serta 8 checklist fasilitas).
    - Pilihan lingkup normalisasi vektor MOORA: **Global Context** (anti *rank reversal*) atau **Subset Renormalize** (dengan deteksi otomatis pembalikan peringkat).
@@ -127,4 +129,14 @@ Hasil peringkat *golden baseline* (`A1–A10`, bobot `25/20/15/25/15%`):
 
 ### 7. Panel Administrasi Katalog Hotel & Bobot Global
 ![Panel Administrasi Katalog Hotel dan Bobot MOORA](screenshots/07-admin-panel.png)
+
+### 8. Asisten Pertanyaan Bertahap Sebelum Masuk Halaman Utama
+![Asisten Preferensi Wisatawan 4 Langkah](screenshots/08-asisten-preferensi-wisatawan.png)
+
+### 9. Pop-up Hasil Rekomendasi MOORA & Penjelasan Alasan
+![Hasil Rekomendasi MOORA dan Alasannya](screenshots/09-hasil-rekomendasi-dan-alasan.png)
+
+### 10. Panduan / Tutorial Interaktif Website (Spotlight Blur)
+![Panduan Interaktif Fitur Website](screenshots/10-panduan-interaktif-web.png)
+
 
