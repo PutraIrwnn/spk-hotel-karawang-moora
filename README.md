@@ -129,7 +129,7 @@ Hasil peringkat *golden baseline* (`A1–A10`, bobot `25/20/15/25/15%`):
 ![Dashboard Cari Hotel dan Peta Leaflet Rute Inap](screenshots/01-cari-hotel-dashboard.png)
 
 ### 3. Modal Detail Hotel — Foto HD, Kontak Resmi & Peta Rute Tol
-![Modal Detail Hotel dan Peta Rute ke Gerbang Tol](screenshots/02-detail-hotel-rute.png)
+![Modal Detail Hotel dan Peta Rute ke Gerbang Tol](screenshots/02-detail-hotel-modal.png)
 
 ### 4. Drawer Bandingkan hingga 3 Hotel Berdampingan
 ![Drawer Bandingkan Hotel](screenshots/03-bandingkan-hotel.png)
