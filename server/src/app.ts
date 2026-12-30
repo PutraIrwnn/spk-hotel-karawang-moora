@@ -649,6 +649,73 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     );
   });
 
+  const escapeMetaAttr = (value: string): string =>
+    value
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  const formatRupiahMeta = (amount: number): string =>
+    `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
+
+  const renderHtmlWithOg = (c: { req: { url: string; path: string; query: (k: string) => string | undefined; header: (k: string) => string | undefined } }, rawHtml: string): string => {
+    const rawHost = c.req.header("x-forwarded-host") ?? c.req.header("host") ?? "127.0.0.1:3001";
+    const host = rawHost.split(",")[0]?.trim() || "127.0.0.1:3001";
+    const rawProto = c.req.header("x-forwarded-proto");
+    const proto = rawProto
+      ? rawProto.split(",")[0]!.trim()
+      : host.startsWith("localhost") || host.startsWith("127.0.0.1")
+        ? "http"
+        : "https";
+    const origin = `${proto}://${host}`;
+    const ogImageUrl = `${origin}/og-image.png`;
+    const canonicalUrl = `${origin}${c.req.path}`;
+
+    let title = "Rute Inap — Cari Hotel Terbaik di Karawang";
+    let description =
+      "Bandingkan 10 hotel terverifikasi di Karawang lengkap dengan peta jalan interaktif, jarak gerbang tol (KM 47 & 54), foto asli HD, dan kontak reservasi resmi.";
+
+    if (c.req.path === "/moora" || c.req.path === "/audit") {
+      title = "Analisis & Audit MOORA — Rute Inap";
+      description =
+        "Inspeksi matriks keputusan X, R, V, skor optimasi Yi, fluktuasi bulanan, dan ekspor CSV/A4 metode MOORA hotel Karawang.";
+    } else if (c.req.path === "/admin") {
+      title = "Panel Admin — Rute Inap";
+      description = "Kelola katalog hotel, bobot kriteria default, dan periode evaluasi Rute Inap.";
+    } else {
+      const hotelParam = c.req.query("hotel")?.trim().toUpperCase();
+      if (hotelParam && /^A\d+$/.test(hotelParam)) {
+        const hotel = getAllHotelsWithFacilities(db).find((h) => h.code === hotelParam);
+        if (hotel) {
+          const dist = hotel.tollDistanceKm.toFixed(1).replace(".", ",");
+          const rating = hotel.reviewRating.toFixed(1).replace(".", ",");
+          title = `${hotel.name} — Rute Inap`;
+          description = `${formatRupiahMeta(hotel.roomRateIdr)}/malam · Bintang ${hotel.starClass} (${rating}/5) · ${dist} km dari ${hotel.nearestTollGate}. Lihat foto, fasilitas, kontak resmi, dan rute di Rute Inap.`;
+        }
+      }
+    }
+
+    const eTitle = escapeMetaAttr(title);
+    const eDesc = escapeMetaAttr(description);
+    const eImg = escapeMetaAttr(ogImageUrl);
+    const eUrl = escapeMetaAttr(canonicalUrl);
+
+    return rawHtml
+      .replace(/<title>[^<]*<\/title>/i, `<title>${eTitle}</title>`)
+      .replace(/(property="og:title"\s+content=")[^"]*(")/i, `$1${eTitle}$2`)
+      .replace(/(property="og:description"\s+content=")[^"]*(")/i, `$1${eDesc}$2`)
+      .replace(/(property="og:image"\s+content=")[^"]*(")/i, `$1${eImg}$2`)
+      .replace(/(name="twitter:title"\s+content=")[^"]*(")/i, `$1${eTitle}$2`)
+      .replace(/(name="twitter:description"\s+content=")[^"]*(")/i, `$1${eDesc}$2`)
+      .replace(/(name="twitter:image"\s+content=")[^"]*(")/i, `$1${eImg}$2`)
+      .replace(/(name="description"\s+content=")[^"]*(")/i, `$1${eDesc}$2`)
+      .replace(
+        "</head>",
+        `    <meta property="og:url" content="${eUrl}" />\n  </head>`,
+      );
+  };
+
   const resolvedDistRoot = path.resolve(config.distClientDir);
   app.get("*", (c) => {
     const reqPath =
@@ -665,23 +732,24 @@ export function createApp(db: DatabaseSync, config: AppConfig): Hono {
     ) {
       const ext = path.extname(candidate).toLowerCase();
       const mime = MIME_TYPES[ext] ?? "application/octet-stream";
+      if (ext === ".html") {
+        const rawHtml = fs.readFileSync(candidate, "utf8");
+        return c.html(renderHtmlWithOg(c, rawHtml), 200);
+      }
       const bytes = fs.readFileSync(candidate);
       return new Response(bytes, {
         status: 200,
         headers: {
           "Content-Type": mime,
-          "Cache-Control":
-            ext === ".html"
-              ? "no-cache"
-              : "public, max-age=31536000, immutable",
+          "Cache-Control": "public, max-age=31536000, immutable",
         },
       });
     }
 
     const indexHtml = path.join(resolvedDistRoot, "index.html");
     if (fs.existsSync(indexHtml)) {
-      const html = fs.readFileSync(indexHtml, "utf8");
-      return c.html(html, 200);
+      const rawHtml = fs.readFileSync(indexHtml, "utf8");
+      return c.html(renderHtmlWithOg(c, rawHtml), 200);
     }
 
     return c.text(
