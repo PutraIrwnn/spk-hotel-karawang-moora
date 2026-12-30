@@ -72,13 +72,14 @@ function AppRoutes() {
 }
 
 function AppShell() {
-  const { loading } = useAppState();
+  const { loading, route } = useAppState();
   const [welcomeToast, setWelcomeToast] = useState<string | null>(null);
 
   const handleSplashFinish = useCallback(() => {
+    if (route !== '/') return;
     setWelcomeToast('Rute Inap siap · Tekan Ctrl+K untuk cari cepat');
     window.setTimeout(() => setWelcomeToast(null), 2600);
-  }, []);
+  }, [route]);
 
   return (
     <>
