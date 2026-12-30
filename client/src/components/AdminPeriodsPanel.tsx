@@ -407,7 +407,7 @@ export function AdminPeriodsPanel({
               <span
                 className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${
                   active
-                    ? 'border-[#5E8C79] bg-[#123B2B] text-[#F7ECCF]'
+                    ? 'border-sky-300/60 bg-[#075985] text-sky-100'
                     : getSourceKindBadgeClass(period.sourceKind)
                 }`}
               >

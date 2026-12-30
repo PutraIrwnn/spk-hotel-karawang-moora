@@ -1,105 +1,184 @@
-import { useEffect, useState } from "react";
-import { AlertCircle, ArrowRightLeft, CalendarRange, Compass, Info, Sparkles } from "lucide-react";
-import { applyWeightPctsToCriteria, formatDecimal4, formatRupiah } from "@shared/moora.ts";
-import { CRITERIA_DEFINITIONS } from "@shared/rubric.ts";
-import { BenefitCostButterflyChart } from "../components/BenefitCostButterflyChart.tsx";
-import { DivergingYiChart } from "../components/DivergingYiChart.tsx";
-import { HotelDetailModal } from "../components/HotelDetailModal.tsx";
-import { HotelRankList } from "../components/HotelRankList.tsx";
-import { KarawangCorridorMap } from "../components/KarawangCorridorMap.tsx";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  formatSourceKindLabel,
-  getSourceKindBadgeClass,
-  MonthlyFluctuationPanel,
-} from "../components/MonthlyFluctuationPanel.tsx";
-import { PriorityControls } from "../components/PriorityControls.tsx";
+  Briefcase,
+  GitCompareArrows,
+  Scale,
+  Search,
+  Share2,
+  SlidersHorizontal,
+  Sparkles,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { formatRupiah } from '@shared/moora.ts';
+import { GUEST_OCCUPANCY_OPTIONS } from '@shared/roomCatalog.ts';
+import { FACILITY_CATALOG, TRAVELER_PRESETS } from '@shared/rubric.ts';
+import type { GuestOccupancyProfile, TollGateName } from '@shared/types.ts';
+import { CompareHotelsDrawer } from '../components/CompareHotelsDrawer.tsx';
+import { HotelDetailModal } from '../components/HotelDetailModal.tsx';
+import { HotelRankList } from '../components/HotelRankList.tsx';
+import { KarawangCorridorMap } from '../components/KarawangCorridorMap.tsx';
+import { ToastNotice } from '../components/ToastNotice.tsx';
+import { TravelerFilterDrawer } from '../components/TravelerFilterDrawer.tsx';
 import {
   TravelerOnboardingModal,
   type OnboardingModalMode,
-} from "../components/TravelerOnboardingModal.tsx";
-import { WebsiteGuideTour } from "../components/WebsiteGuideTour.tsx";
-import { useAppState } from "../context/AppStateContext.tsx";
-import { CORRIDOR_HERO_VISUAL, getHotelVisualProfile } from "../lib/hotelVisuals.ts";
+} from '../components/TravelerOnboardingModal.tsx';
+import { WebsiteGuideTour } from '../components/WebsiteGuideTour.tsx';
+import { useAppState } from '../context/AppStateContext.tsx';
 
-const ONBOARDING_STORAGE_KEY = "spk-karawang:onboarding-seen:v1";
+const RATE_OPTIONS: readonly { label: string; value: number | null }[] = [
+  { label: 'Semua tarif', value: null },
+  { label: 'Maks. Rp 350.000', value: 350_000 },
+  { label: 'Maks. Rp 500.000', value: 500_000 },
+  { label: 'Maks. Rp 700.000', value: 700_000 },
+  { label: 'Maks. Rp 900.000', value: 900_000 },
+  { label: 'Maks. Rp 1.250.000', value: 1_250_000 },
+  { label: 'Maks. Rp 1.800.000', value: 1_800_000 },
+];
 
-function readOnboardingSeen(): boolean {
-  try {
-    return window.localStorage.getItem(ONBOARDING_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
+const PRESET_UI: Record<string, { shortLabel: string; icon: typeof Scale }> = {
+  'standar-aktif': { shortLabel: 'Seimbang', icon: Scale },
+  'hemat-biaya': { shortLabel: 'Hemat Biaya', icon: Wallet },
+  'bisnis-akses-tol': { shortLabel: 'Bisnis & Tol', icon: Briefcase },
+  'kenyamanan-fasilitas': { shortLabel: 'Keluarga & Nyaman', icon: Users },
+};
 
-function markOnboardingSeen(): void {
-  try {
-    window.localStorage.setItem(ONBOARDING_STORAGE_KEY, "1");
-  } catch {
-    // Ignore storage quota or restricted mode failures
-  }
-}
-
-type VisualStageTab = "both" | "map" | "chart" | "butterfly";
-type DualChartMode = "yi" | "butterfly";
+const MAX_COMPARE = 3;
+const SAVED_STORAGE_KEY = 'ruteinap_saved_hotels';
 
 export function TravelerPage() {
   const {
     bootstrap,
     selectedPeriodKey,
-    setSelectedPeriodKey,
-    selectedPeriod,
     traveler,
     travelerEvaluation,
+    applyPreset,
+    setFilters,
     setSelectedHotelCode,
-    navigate,
+    resetTravelerSession,
+    openTechnicalAudit,
   } = useAppState();
 
-  const [visualTab, setVisualTab] = useState<VisualStageTab>("both");
-  const [dualChartMode, setDualChartMode] = useState<DualChartMode>("yi");
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('q') ?? '';
+  });
+  const [hoveredHotelCode, setHoveredHotelCode] = useState<string | null>(null);
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [detailHotelCode, setDetailHotelCode] = useState<string | null>(null);
-  const [onboardingMode, setOnboardingMode] = useState<OnboardingModalMode>("closed");
+  const openedFromQueryRef = useRef(false);
+  const [onboardingMode, setOnboardingMode] = useState<OnboardingModalMode>('closed');
   const [tourOpen, setTourOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const [savedCodes, setSavedCodes] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(SAVED_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed)
+        ? parsed.filter((v): v is string => typeof v === 'string').slice(0, MAX_COMPARE)
+        : [];
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
-    if (!bootstrap || !travelerEvaluation) return;
-    if (!readOnboardingSeen()) {
-      setOnboardingMode("wizard");
+    try {
+      window.localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(savedCodes));
+    } catch {
+      // Ignore storage errors in private browsing
     }
-  }, [Boolean(bootstrap), Boolean(travelerEvaluation)]);
+  }, [savedCodes]);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 2200);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Ctrl+K / Cmd+K quick search shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (traveler.filters.minStars > 0) count++;
+    count += traveler.filters.requiredFacilities.length;
+    if (traveler.filters.requireSingleUnit) count++;
+    if (traveler.filters.kidFriendlyOnly) count++;
+    return count;
+  }, [traveler.filters]);
+
+  const hasAnyModification = useMemo(() => {
+    return (
+      searchQuery.trim().length > 0 ||
+      activeFilterCount > 0 ||
+      traveler.filters.maxRateIdr !== null ||
+      traveler.filters.tollGate !== 'ALL' ||
+      (traveler.filters.guestProfile ?? 'couple_2') !== 'couple_2' ||
+      traveler.activePresetId !== 'standar-aktif'
+    );
+  }, [activeFilterCount, searchQuery, traveler.activePresetId, traveler.filters]);
+
+  const displayedResults = useMemo(() => {
+    if (!travelerEvaluation) return [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return travelerEvaluation.visibleResults;
+    return travelerEvaluation.visibleResults.filter(
+      (r) =>
+        r.hotel.name.toLowerCase().includes(q) ||
+        r.hotel.area.toLowerCase().includes(q) ||
+        r.hotel.nearestTollGate.toLowerCase().includes(q),
+    );
+  }, [searchQuery, travelerEvaluation]);
+
+  const savedItems = useMemo(() => {
+    if (!travelerEvaluation) return [];
+    const byCode = new Map(
+      travelerEvaluation.allGlobalResults.map((r) => [r.hotel.code, r]),
+    );
+    return savedCodes
+      .map((code) => byCode.get(code))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+  }, [savedCodes, travelerEvaluation]);
 
   if (!travelerEvaluation || !bootstrap) {
     return null;
   }
 
-  const handleDismissOnboarding = () => {
-    markOnboardingSeen();
-    setOnboardingMode("closed");
-  };
-
-  const handleStartTourFromOnboarding = () => {
-    markOnboardingSeen();
-    setOnboardingMode("closed");
-    setTourOpen(true);
-  };
-
-  const handleOpenDetailFromOnboarding = (code: string) => {
-    markOnboardingSeen();
-    setOnboardingMode("closed");
-    setSelectedHotelCode(code);
-    setDetailHotelCode(code);
-  };
-
-  const activeWeightsForTrend = applyWeightPctsToCriteria(
-    bootstrap.activeWeights,
-    travelerEvaluation.integerPcts,
-  );
-
-  const topWinner = travelerEvaluation.visibleResults[0] ?? null;
-  const winnerVisual = topWinner ? getHotelVisualProfile(topWinner.hotel) : null;
+  const activeGuestProfile: GuestOccupancyProfile = traveler.filters.guestProfile ?? 'couple_2';
+  const activePresetMeta = TRAVELER_PRESETS.find((p) => p.id === traveler.activePresetId);
   const detailHotelItem = detailHotelCode
-    ? (travelerEvaluation.visibleResults.find(
-        (r) => r.hotel.code === detailHotelCode,
-      ) ?? null)
+    ? (travelerEvaluation.allGlobalResults.find((r) => r.hotel.code === detailHotelCode) ?? null)
     : null;
 
   const handleOpenDetail = (code: string) => {
@@ -107,555 +186,474 @@ export function TravelerPage() {
     setDetailHotelCode(code);
   };
 
+  const handleToggleSave = (code: string) => {
+    const hotelName =
+      travelerEvaluation.allGlobalResults.find((r) => r.hotel.code === code)?.hotel.name ?? 'Hotel';
+    setSavedCodes((prev) => {
+      if (prev.includes(code)) {
+        showToast(`${hotelName} dihapus dari perbandingan`);
+        return prev.filter((c) => c !== code);
+      }
+      if (prev.length >= MAX_COMPARE) {
+        showToast(`Maksimal ${MAX_COMPARE} hotel untuk dibandingkan`);
+        return prev;
+      }
+      showToast(`${hotelName} disimpan (${prev.length + 1}/${MAX_COMPARE})`);
+      return [...prev, code];
+    });
+  };
+
+  // Open detail modal automatically if shared link includes ?hotel=...&open=1
+  useEffect(() => {
+    if (openedFromQueryRef.current || !travelerEvaluation || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const hotelParam = params.get('hotel')?.trim().toUpperCase();
+    const shouldOpen = params.get('open') === '1';
+    if (hotelParam && shouldOpen) {
+      const exists = travelerEvaluation.allGlobalResults.some((r) => r.hotel.code === hotelParam);
+      if (exists) {
+        openedFromQueryRef.current = true;
+        setSelectedHotelCode(hotelParam);
+        setDetailHotelCode(hotelParam);
+      }
+    }
+  }, [travelerEvaluation, setSelectedHotelCode]);
+
+  const handleShareLink = async (hotelCode?: string) => {
+    const qs = new URLSearchParams();
+    if (traveler.activePresetId === 'kustom') {
+      qs.set('weights', travelerEvaluation.integerPcts.join(','));
+    } else if (traveler.activePresetId !== 'standar-aktif') {
+      qs.set('preset', traveler.activePresetId);
+    }
+    if (traveler.filters.guestProfile && traveler.filters.guestProfile !== 'couple_2') {
+      qs.set('guest', traveler.filters.guestProfile);
+    }
+    if (traveler.filters.maxRateIdr !== null) {
+      qs.set('rate', String(traveler.filters.maxRateIdr));
+    }
+    if (traveler.filters.tollGate !== 'ALL') {
+      qs.set('gate', traveler.filters.tollGate);
+    }
+    if (traveler.filters.minStars > 0) {
+      qs.set('stars', String(traveler.filters.minStars));
+    }
+    if (traveler.filters.requiredFacilities.length > 0) {
+      qs.set('fac', traveler.filters.requiredFacilities.join(','));
+    }
+    if (traveler.filters.requireSingleUnit) {
+      qs.set('single', '1');
+    }
+    if (traveler.filters.kidFriendlyOnly) {
+      qs.set('kids', '1');
+    }
+    if (searchQuery.trim()) {
+      qs.set('q', searchQuery.trim());
+    }
+    if (selectedPeriodKey) {
+      qs.set('period', selectedPeriodKey);
+    }
+    const targetHotel = hotelCode ?? traveler.selectedHotelCode;
+    if (targetHotel) {
+      qs.set('hotel', targetHotel);
+    }
+    if (hotelCode) {
+      qs.set('open', '1');
+    }
+
+    const url = `${window.location.origin}/?${qs.toString()}`;
+    const targetItem = targetHotel
+      ? travelerEvaluation.allGlobalResults.find((r) => r.hotel.code === targetHotel)
+      : travelerEvaluation.visibleResults[0];
+    const shareText = targetItem
+      ? `Cek rekomendasi ${targetItem.hotel.name} (${formatRupiah(targetItem.hotel.roomRateIdr)}/malam · ${targetItem.hotel.nearestTollGate}) di Rute Inap:\n${url}`
+      : `Cek rekomendasi hotel Karawang di Rute Inap:\n${url}`;
+
+    const isLocal =
+      window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+
+    try {
+      await navigator.clipboard.writeText(shareText);
+      showToast(
+        isLocal
+          ? 'Pesan & tautan disalin (pakai domain asli saat sudah deploy)'
+          : 'Pesan & tautan rekomendasi disalin!',
+      );
+    } catch {
+      showToast('Gagal menyalin tautan otomatis');
+    }
+  };
+
+  const handleGuestChange = (profile: GuestOccupancyProfile) => {
+    setFilters((prev) => ({
+      ...prev,
+      guestProfile: profile,
+      ...(profile === 'couple_2' ? { requireSingleUnit: false, kidFriendlyOnly: false } : {}),
+    }));
+  };
+
+  const handleResetAll = () => {
+    setSearchQuery('');
+    resetTravelerSession();
+  };
+
   return (
-    <div className="space-y-8">
-      {/* Quick Onboarding & Guide Strip + Monthly Evaluation Period Selector */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-muted)]/55 px-4 py-2.5 text-xs">
-          <span className="text-[var(--ink-secondary)]">
-            Butuh dibantu memilih hotel atau memahami cara kerja sistem?
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-6">
+      {/* Clean Travel Header + Search Controls */}
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="hero-title text-[var(--ink-primary)]">
+              Temukan hotel terbaik di Karawang
+            </h1>
+            <p className="mt-1.5 max-w-2xl text-sm text-[var(--ink-secondary)]">
+              Bandingkan tarif, jarak ke pintu tol, rating ulasan, dan fasilitas sesuai rencana menginap Anda.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleShareLink()}
+              title="Salin tautan rekomendasi saat ini"
+              className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-secondary)] transition-colors hover:border-[var(--brand-border)] hover:text-[var(--brand-ink)]"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Bagikan</span>
+            </button>
             <button
               type="button"
               onClick={() => {
                 setTourOpen(false);
-                setOnboardingMode("wizard");
+                setOnboardingMode('wizard');
               }}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-md border border-[var(--brand-pine)] bg-[var(--brand-pine)] px-3.5 py-2 text-xs font-bold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
+              className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-soft)] px-4 py-2 text-xs font-semibold text-[var(--brand-ink)] transition-colors hover:bg-[#bae6fd]"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#F7ECCF]" aria-hidden="true" />
-              Asisten Pilih Hotel
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Bantu pilihkan
             </button>
+          </div>
+        </div>
+
+        {/* Real-time Quick Search (Ctrl+K) */}
+        <div className="relative mt-4">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+            aria-hidden="true"
+          />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari nama hotel, kawasan (Galuh Mas, Suryacipta, KIIC)..."
+            aria-label="Cari hotel atau kawasan di Karawang"
+            className="min-h-11 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] pl-10 pr-20 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:border-[var(--brand-bright)] focus:bg-[var(--bg-card)] focus:outline-none"
+          />
+          {searchQuery ? (
             <button
               type="button"
-              onClick={() => {
-                setOnboardingMode("closed");
-                setTourOpen(true);
-              }}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3.5 py-2 text-xs font-bold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]"
+              onClick={() => setSearchQuery('')}
+              aria-label="Hapus pencarian"
+              className="absolute right-2.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
             >
-              <Compass className="h-3.5 w-3.5 text-[var(--brand-pine)]" aria-hidden="true" />
-              Panduan Web
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
-          </div>
-        </div>
-
-        {bootstrap.periods.length > 0 && (
-          <section
-            data-tour-id="period-strip"
-            aria-label="Pemilih periode evaluasi bulanan"
-            className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-3"
-          >
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-start gap-2.5">
-              <CalendarRange
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand-pine)]"
-                aria-hidden="true"
-              />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-                    Periode Evaluasi Bulanan
-                  </span>
-                  {selectedPeriod && (
-                    <span
-                      className={`rounded border px-2 py-0.5 text-[10px] font-bold ${getSourceKindBadgeClass(
-                        selectedPeriod.sourceKind,
-                      )}`}
-                    >
-                      {formatSourceKindLabel(selectedPeriod.sourceKind)}
-                    </span>
-                  )}
-                </div>
-                {selectedPeriod?.notes && (
-                  <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                    {selectedPeriod.notes}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div
-              className="flex flex-wrap items-center gap-1.5"
-              role="group"
-              aria-label="Pilih bulan evaluasi"
-            >
-              {bootstrap.periods.map((period) => {
-                const active = period.periodKey === selectedPeriodKey;
-                return (
-                  <button
-                    key={period.periodKey}
-                    type="button"
-                    onClick={() => setSelectedPeriodKey(period.periodKey)}
-                    className={`min-h-11 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                      active
-                        ? "border-[var(--brand-pine)] bg-[var(--brand-pine)] text-white"
-                        : "border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)]/50"
-                    }`}
-                  >
-                    <span className="num-tabular font-bold">{period.periodKey}</span>
-                    <span className="ml-1.5 hidden sm:inline font-normal opacity-90">
-                      ({period.sourceKind === "baseline" ? "Baseline" : period.sourceKind === "simulation" ? "Simulasi" : "Observasi"})
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          </section>
-        )}
-      </div>
-
-      {/* Open Editorial Hero Spread paired directly with the Deep Pine #01 Podium Monolith */}
-      <section className="grid grid-cols-1 gap-6 border-b border-[var(--border-hairline)] pb-7 lg:grid-cols-12 lg:items-stretch">
-        <div className="flex flex-col justify-between border-t-2 border-[var(--ink-primary)] pt-4 lg:col-span-7">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-[var(--ink-secondary)]">
-              Rekomendasi Multi-Kriteria · Kabupaten Karawang
-            </p>
-            <h1 className="hero-title mt-2 text-[var(--ink-primary)]">
-              Temukan Hotel Karawang Terbaik Sesuai Prioritas Anda
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--ink-secondary)]">
-              Evaluasi objektif berdasarkan tarif kamar, akses Gerbang Tol
-              Karawang Barat &amp; Timur, rating ulasan, indeks fasilitas 100
-              poin, dan kelas bintang menggunakan normalisasi vektor{" "}
-              <strong>MOORA</strong>.
-            </p>
-
-            <figure className="mt-4">
-              <img
-                src={CORRIDOR_HERO_VISUAL.src}
-                alt={CORRIDOR_HERO_VISUAL.alt}
-                className="aspect-[16/5] w-full rounded border border-[var(--border-strong)] bg-[var(--surface-canvas)] object-cover object-center sm:aspect-[16/4.6]"
-              />
-              <figcaption className="mt-1.5 text-[11px] font-medium text-[var(--ink-secondary)]">
-                {CORRIDOR_HERO_VISUAL.caption}
-              </figcaption>
-            </figure>
-          </div>
-
-          <div className="mt-6">
-            <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
-              <span>Proporsi Bobot Aktif (100%)</span>
-              <span className="num-tabular normal-case tracking-normal text-[var(--ink-muted)]">
-                Cost (C1–C2) vs Benefit (C3–C5)
-              </span>
-            </div>
-            <div
-              className="flex h-3.5 w-full overflow-hidden rounded-sm border border-[var(--border-strong)] bg-[var(--surface-muted)]"
-              role="img"
-              aria-label={`Komposisi bobot saat ini: ${CRITERIA_DEFINITIONS.map((c, i) => `${c.code} ${travelerEvaluation.integerPcts[i]}%`).join(", ")}`}
-            >
-              {CRITERIA_DEFINITIONS.map((crit, idx) => {
-                const pct = travelerEvaluation.integerPcts[idx] ?? 0;
-                if (pct <= 0) return null;
-                const isCost = crit.attrType === "cost";
-                const bg = isCost
-                  ? idx === 0
-                    ? "#8C2D14"
-                    : "#B85A3F"
-                  : idx === 2
-                    ? "#2E6B53"
-                    : idx === 3
-                      ? "#184D39"
-                      : "#497F69";
-                return (
-                  <div
-                    key={crit.code}
-                    style={{ width: `${pct}%`, backgroundColor: bg }}
-                    title={`${crit.code} (${crit.travelerLabel}): ${pct}%`}
-                    className="h-full border-r border-[var(--surface-paper)]/60 last:border-r-0"
-                  />
-                );
-              })}
-            </div>
-            <div className="num-tabular mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--ink-secondary)]">
-              {CRITERIA_DEFINITIONS.map((crit, idx) => (
-                <span
-                  key={crit.code}
-                  className="inline-flex items-center gap-1"
-                >
-                  <strong
-                    className={
-                      crit.attrType === "cost"
-                        ? "text-[var(--cost-terracotta)]"
-                        : "text-[var(--brand-pine)]"
-                    }
-                  >
-                    {crit.code}
-                  </strong>
-                  <span>
-                    {crit.travelerLabel}: {travelerEvaluation.integerPcts[idx]}%
-                  </span>
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Single Focal Point: Dark Forest Pine Winner Monolith */}
-        <div
-          data-tour-id="winner-monolith"
-          className="monolith-pine flex flex-col justify-between p-5 sm:p-6 lg:col-span-5"
-        >
-          {topWinner ? (
-            <>
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-[#F7ECCF]">
-                    Peringkat #01 · Pilihan Utama
-                  </span>
-                  <span className="num-tabular rounded bg-[#123B2B] px-2 py-0.5 text-xs font-bold text-[#E4F1EB] border border-[#5E8C79]">
-                    {topWinner.hotel.code}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
-                  <h2 className="font-display text-2xl font-bold leading-tight text-[#FCFBF7]">
-                    {topWinner.hotel.name}
-                  </h2>
-                  <span className="num-tabular font-display text-2xl font-bold text-[#F7ECCF]">
-                    {topWinner.yi > 0 ? "+" : ""}
-                    {formatDecimal4(topWinner.yi)}
-                  </span>
-                </div>
-
-                <p className="num-tabular mt-1.5 text-xs text-[#E4F1EB]">
-                  {formatRupiah(topWinner.hotel.roomRateIdr)} / malam ·{" "}
-                  {topWinner.hotel.tollDistanceKm.toFixed(1).replace(".", ",")}{" "}
-                  km ({topWinner.hotel.nearestTollGate})
-                </p>
-                {topWinner.roomOption && topWinner.roomOption.profile !== "couple_2" && (
-                  <p className="mt-1.5 inline-block rounded border border-[#5E8C79] bg-[#123B2B] px-2 py-0.5 text-[11px] font-semibold text-[#F7ECCF]">
-                    {topWinner.roomOption.roomTypeName} · {topWinner.roomOption.maxCapacityLabel}
-                  </p>
-                )}
-
-                {winnerVisual && (
-                  <figure className="mt-3">
-                    <img
-                      src={winnerVisual.src}
-                      alt={winnerVisual.alt}
-                      className="aspect-[16/9] max-h-36 w-full rounded border border-[#5E8C79] bg-[#F8F4EC] object-cover object-center"
-                    />
-                    <figcaption className="mt-1 text-[11px] font-medium text-[#E4F1EB]">
-                      {winnerVisual.label}
-                    </figcaption>
-                  </figure>
-                )}
-
-                <div className="num-tabular mt-4 grid grid-cols-3 gap-2 border-y border-[#5E8C79]/50 py-3 text-xs">
-                  <div>
-                    <div className="text-[10px] uppercase tracking-wider text-[#D1E5DC]">
-                      Benefit (+)
-                    </div>
-                    <div className="font-bold text-[#FCFBF7]">
-                      +{formatDecimal4(topWinner.benefitSum)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] uppercase tracking-wider text-[#D1E5DC]">
-                      Cost (-)
-                    </div>
-                    <div className="font-bold text-[#F7ECCF]">
-                      -{formatDecimal4(topWinner.costSum)}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] uppercase tracking-wider text-[#D1E5DC]">
-                      Fasilitas C4
-                    </div>
-                    <div className="font-bold text-[#FCFBF7]">
-                      {topWinner.facilityIndex}/100
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <span className="num-tabular text-xs font-medium text-[#E4F1EB]">
-                  Menampilkan{" "}
-                  <strong>{travelerEvaluation.filteredCount}</strong> dari{" "}
-                  {travelerEvaluation.totalActiveHotels} hotel aktif
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenDetail(topWinner.hotel.code)}
-                    className="min-h-11 rounded-md border border-[#5E8C79] bg-[#123B2B] px-3.5 py-2 text-xs font-bold text-[#FCFBF7] transition-colors hover:bg-[#0D2B1F]"
-                  >
-                    Detail &amp; Rute
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/audit")}
-                    className="min-h-11 rounded-md bg-[#F7ECCF] px-3.5 py-2 text-xs font-bold text-[#1F1A16] transition-colors hover:bg-[#E8B84B]"
-                  >
-                    Audit Matriks Lengkap
-                  </button>
-                </div>
-              </div>
-            </>
           ) : (
-            <div className="flex h-full flex-col justify-between gap-4">
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-widest text-[#F7ECCF]">
-                  Filter Terlalu Ketat
-                </span>
-                <p className="mt-2 font-display text-xl font-semibold text-[#FCFBF7]">
-                  0 dari {travelerEvaluation.totalActiveHotels} hotel lolos
-                  filter aktif.
-                </p>
-              </div>
+            <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-card)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)] sm:inline-block">
+              Ctrl+K
+            </kbd>
+          )}
+        </div>
+
+        {/* Purpose Chips */}
+        <div
+          data-tour-id="priority-weights"
+          className="mt-4 flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="Pilih gaya perjalanan"
+        >
+          {TRAVELER_PRESETS.map((preset) => {
+            const ui = PRESET_UI[preset.id] ?? { shortLabel: preset.name, icon: Scale };
+            const Icon = ui.icon;
+            const active = traveler.activePresetId === preset.id;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset.id)}
+                className={`min-h-10 inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${
+                  active
+                    ? 'border-[var(--brand)] bg-[var(--brand)] text-white shadow-xs'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:border-[var(--brand-border)] hover:bg-[var(--brand-soft)]/60'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                {ui.shortLabel}
+              </button>
+            );
+          })}
+          {traveler.activePresetId === 'kustom' && (
+            <span className="inline-flex items-center rounded-lg border border-[var(--brand-border)] bg-[var(--brand-soft)] px-3 py-2 text-xs font-semibold text-[var(--brand-ink)]">
+              Prioritas kustom
+            </span>
+          )}
+        </div>
+
+        {/* Compact Inline Filter Strip */}
+        <div
+          data-tour-id="strict-filters"
+          className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]"
+        >
+          <select
+            aria-label="Kapasitas tamu dan tipe kamar"
+            value={activeGuestProfile}
+            onChange={(e) => handleGuestChange(e.target.value as GuestOccupancyProfile)}
+            className="min-h-11 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+          >
+            {GUEST_OCCUPANCY_OPTIONS.map((opt) => (
+              <option key={opt.id} value={opt.id}>
+                {opt.shortLabel}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Batas tarif maksimum per malam"
+            value={traveler.filters.maxRateIdr === null ? '' : String(traveler.filters.maxRateIdr)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setFilters((prev) => ({
+                ...prev,
+                maxRateIdr: v === '' ? null : Number(v),
+              }));
+            }}
+            className="min-h-11 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+          >
+            {RATE_OPTIONS.map((opt) => (
+              <option key={opt.label} value={opt.value === null ? '' : String(opt.value)}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Gerbang tol terdekat"
+            value={traveler.filters.tollGate}
+            onChange={(e) =>
+              setFilters((prev) => ({
+                ...prev,
+                tollGate: e.target.value as TollGateName | 'ALL',
+              }))
+            }
+            className="min-h-11 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+          >
+            <option value="ALL">Semua gerbang tol</option>
+            <option value="GT Karawang Barat">GT Karawang Barat</option>
+            <option value="GT Karawang Timur">GT Karawang Timur</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => setFilterDrawerOpen(true)}
+            className="min-h-11 inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-2 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand)] hover:bg-[var(--brand-soft)]/50"
+          >
+            <SlidersHorizontal className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
+            <span>Filter</span>
+            {activeFilterCount > 0 && (
+              <span className="num-tabular pop-in rounded-full bg-[var(--brand)] px-2 py-0.5 text-[11px] font-bold text-white">
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Active removable filter chips */}
+        {hasAnyModification && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--bg-subtle)] pt-3">
+            {searchQuery.trim() && (
               <button
                 type="button"
-                onClick={() => navigate("/audit")}
-                className="min-h-11 self-end rounded-md bg-[#F7ECCF] px-3.5 py-2 text-xs font-bold text-[#1F1A16] hover:bg-[#E8B84B]"
+                onClick={() => setSearchQuery('')}
+                className="inline-flex items-center gap-1 rounded-md bg-[var(--brand-soft)] px-2.5 py-1 text-xs font-medium text-[var(--brand-deep)] hover:bg-[#bae6fd]"
               >
-                Buka Audit MOORA
+                Cari: &ldquo;{searchQuery.trim()}&rdquo;
+                <X className="h-3 w-3" aria-hidden="true" />
               </button>
-            </div>
-          )}
-        </div>
+            )}
+            {traveler.filters.maxRateIdr !== null && (
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, maxRateIdr: null }))}
+                className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-inset)]"
+              >
+                ≤ {formatRupiah(traveler.filters.maxRateIdr)}
+                <X className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden="true" />
+              </button>
+            )}
+            {traveler.filters.tollGate !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, tollGate: 'ALL' }))}
+                className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-inset)]"
+              >
+                {traveler.filters.tollGate}
+                <X className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden="true" />
+              </button>
+            )}
+            {traveler.filters.minStars > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilters((prev) => ({ ...prev, minStars: 0 }))}
+                className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-inset)]"
+              >
+                Min. bintang {traveler.filters.minStars}
+                <X className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden="true" />
+              </button>
+            )}
+            {traveler.filters.requiredFacilities.map((key) => {
+              const meta = FACILITY_CATALOG.find((f) => f.key === key);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      requiredFacilities: prev.requiredFacilities.filter((f) => f !== key),
+                    }))
+                  }
+                  className="inline-flex items-center gap-1 rounded-md bg-[var(--bg-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-inset)]"
+                >
+                  {meta?.label ?? key}
+                  <X className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden="true" />
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={handleResetAll}
+              className="ml-1 px-1.5 py-1 text-xs font-semibold text-[var(--brand)] hover:text-[var(--brand-hover)]"
+            >
+              Reset semua
+            </button>
+          </div>
+        )}
       </section>
 
+      {/* Main Clean Split: Hotel List (left) + Sticky Corridor Map (right) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:overscroll-y-contain lg:pr-1.5 editorial-scroll">
-          <PriorityControls />
-        </div>
-
-        <div className="space-y-6 lg:col-span-7 xl:col-span-8">
-          {travelerEvaluation.fallbackReason && (
-            <div
-              role="status"
-              className="flex items-start gap-2.5 rounded-md border border-[var(--accent-amber)] bg-[var(--accent-amber-soft)] px-4 py-3 text-xs text-[var(--accent-amber-ink)]"
+        <div data-tour-id="rank-and-fluctuation" className="min-w-0 space-y-3 lg:col-span-7">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
+            <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
+              <span className="num-tabular font-bold">{displayedResults.length}</span> hotel di Karawang
+              <span className="ml-1.5 font-normal text-[var(--ink-muted)]">
+                · diurutkan sesuai {activePresetMeta?.name ?? 'prioritas kustom'}
+              </span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => openTechnicalAudit()}
+              className="text-xs font-medium text-[var(--ink-muted)] transition-colors hover:text-[var(--brand)]"
             >
-              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <div>
-                <p className="font-semibold">
-                  Fallback Otomatis ke Normalisasi Global
-                </p>
-                <p className="mt-0.5">{travelerEvaluation.fallbackReason}</p>
-              </div>
-            </div>
-          )}
-
-          {travelerEvaluation.rankReversalDetected && (
-            <div
-              role="status"
-              className="flex items-start gap-2.5 rounded-md border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-4 py-3 text-xs text-[#612110]"
-            >
-              <ArrowRightLeft
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--cost-terracotta)]"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-semibold">
-                  Terdeteksi Pembalikan Peringkat (Rank Reversal) pada Mode
-                  Subset
-                </p>
-                <p className="mt-0.5">
-                  Karena pembagi vektor dihitung ulang hanya dari{" "}
-                  {travelerEvaluation.filteredCount} hotel terfilter, urutan
-                  relatif berubah dibanding peringkat global:{" "}
-                  {travelerEvaluation.rankReversals
-                    .slice(0, 3)
-                    .map(
-                      (pair) =>
-                        `${pair.higherInSubset} vs ${pair.lowerInSubset} (subset #${pair.subsetRanks[0]}/#${pair.subsetRanks[1]} vs global #${pair.globalRanks[0]}/#${pair.globalRanks[1]})`,
-                    )
-                    .join("; ")}
-                  .
-                </p>
-              </div>
-            </div>
-          )}
-
-          {travelerEvaluation.modeUsed === "subset_renormalize" &&
-            !travelerEvaluation.rankReversalDetected &&
-            !travelerEvaluation.fallbackReason && (
-              <div className="flex items-center gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-2.5 text-xs text-[var(--ink-secondary)]">
-                <AlertCircle
-                  className="h-4 w-4 text-[var(--brand-pine)]"
-                  aria-hidden="true"
-                />
-                <span>
-                  Mode hitung ulang subset aktif pada{" "}
-                  {travelerEvaluation.filteredCount} hotel terfilter; urutan
-                  relatif konsisten dengan peringkat global.
-                </span>
-              </div>
-            )}
-
-          {/* Above-the-Fold Visual Atlas & Chart Stage */}
-          {travelerEvaluation.visibleResults.length > 0 && (
-            <div data-tour-id="visual-stage" className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink-primary)] pb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-primary)]">
-                  Visualisasi Spasial &amp; Skor Optimasi
-                </span>
-                <div
-                  className="flex flex-wrap items-center gap-1.5"
-                  role="group"
-                  aria-label="Pilih tampilan visual"
-                >
-                  {(
-                    [
-                      { key: "both", label: "Peta + Grafik" },
-                      { key: "map", label: "Peta Koridor Tol" },
-                      { key: "chart", label: "Grafik Skor Yi" },
-                      { key: "butterfly", label: "Benefit vs Cost" },
-                    ] as const
-                  ).map((opt) => {
-                    const active = visualTab === opt.key;
-                    return (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        onClick={() => setVisualTab(opt.key)}
-                        className={`min-h-11 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                          active
-                            ? "border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--surface-paper)]"
-                            : "border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div
-                className={
-                  visualTab === "both"
-                    ? "grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start"
-                    : "space-y-4"
-                }
-              >
-                {(visualTab === "map" || visualTab === "both") && (
-                  <KarawangCorridorMap
-                    results={travelerEvaluation.visibleResults}
-                    selectedCode={traveler.selectedHotelCode}
-                    onSelectHotel={(code) => setSelectedHotelCode(code)}
-                    onOpenDetail={handleOpenDetail}
-                    compact={visualTab === "both"}
-                  />
-                )}
-
-                {visualTab === "both" && (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-3 py-1.5">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
-                        Mode Grafik:
-                      </span>
-                      <div className="flex items-center gap-1.5" role="group" aria-label="Pilih grafik pendamping peta">
-                        <button
-                          type="button"
-                          onClick={() => setDualChartMode("yi")}
-                          className={`min-h-9 rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
-                            dualChartMode === "yi"
-                              ? "bg-[var(--brand-pine)] text-white"
-                              : "bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
-                          }`}
-                        >
-                          Skor Akhir Y<sub>i</sub>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDualChartMode("butterfly")}
-                          className={`min-h-9 rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
-                            dualChartMode === "butterfly"
-                              ? "bg-[var(--brand-pine)] text-white"
-                              : "bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
-                          }`}
-                        >
-                          Benefit vs Cost
-                        </button>
-                      </div>
-                    </div>
-
-                    {dualChartMode === "yi" ? (
-                      <DivergingYiChart
-                        results={travelerEvaluation.visibleResults}
-                        selectedCode={traveler.selectedHotelCode}
-                        onSelectHotel={(code) => setSelectedHotelCode(code)}
-                        title="Perbandingan Visual Skor MOORA (Yi)"
-                        compact
-                      />
-                    ) : (
-                      <BenefitCostButterflyChart
-                        results={travelerEvaluation.visibleResults}
-                        selectedCode={traveler.selectedHotelCode}
-                        onSelectHotel={(code) => setSelectedHotelCode(code)}
-                        title="Komposisi Benefit (+) vs Cost (-)"
-                        compact
-                      />
-                    )}
-                  </div>
-                )}
-
-                {visualTab === "chart" && (
-                  <DivergingYiChart
-                    results={travelerEvaluation.visibleResults}
-                    selectedCode={traveler.selectedHotelCode}
-                    onSelectHotel={(code) => setSelectedHotelCode(code)}
-                    title="Perbandingan Visual Skor MOORA (Yi)"
-                  />
-                )}
-
-                {visualTab === "butterfly" && (
-                  <BenefitCostButterflyChart
-                    results={travelerEvaluation.visibleResults}
-                    selectedCode={traveler.selectedHotelCode}
-                    onSelectHotel={(code) => setSelectedHotelCode(code)}
-                    title="Grafik Perbandingan Benefit (+) vs Cost (-) MOORA"
-                  />
-                )}
-              </div>
-            </div>
-          )}
-
-          <div data-tour-id="rank-and-fluctuation" className="space-y-6">
-            <HotelRankList
-              results={travelerEvaluation.visibleResults}
-              selectedCode={traveler.selectedHotelCode}
-              onSelectHotel={(code) => setSelectedHotelCode(code)}
-              onOpenDetail={handleOpenDetail}
-            />
-
-            <MonthlyFluctuationPanel
-              baseHotels={bootstrap.hotels}
-              periods={bootstrap.periods}
-              weights={activeWeightsForTrend}
-              selectedPeriodKey={selectedPeriodKey}
-              onSelectPeriod={(key) => setSelectedPeriodKey(key)}
-              selectedHotelCode={traveler.selectedHotelCode}
-              onSelectHotel={(code) => setSelectedHotelCode(code)}
-            />
+              Lihat cara perhitungan →
+            </button>
           </div>
+
+          <HotelRankList
+            results={displayedResults}
+            allGlobalResults={travelerEvaluation.allGlobalResults}
+            selectedCode={traveler.selectedHotelCode}
+            hoveredCode={hoveredHotelCode}
+            savedCodes={savedCodes}
+            onToggleSave={handleToggleSave}
+            onHoverHotel={setHoveredHotelCode}
+            onSelectHotel={(code) => setSelectedHotelCode(code)}
+            onOpenDetail={handleOpenDetail}
+            onClearSearch={searchQuery ? () => setSearchQuery('') : undefined}
+          />
         </div>
+
+        <aside
+          data-tour-id="visual-stage"
+          className="min-w-0 lg:sticky lg:top-20 lg:col-span-5"
+        >
+          <KarawangCorridorMap
+            results={displayedResults}
+            allGlobalResults={travelerEvaluation.allGlobalResults}
+            selectedCode={traveler.selectedHotelCode}
+            hoveredCode={hoveredHotelCode}
+            onHoverHotel={setHoveredHotelCode}
+            onSelectHotel={(code) => setSelectedHotelCode(code)}
+            onOpenDetail={handleOpenDetail}
+            compact
+          />
+        </aside>
       </div>
+
+      {/* Floating Compare Tray when >=1 hotel saved */}
+      {savedItems.length > 0 && (
+        <div className="toast-enter fixed bottom-5 left-1/2 z-40 flex items-center gap-3 rounded-full border border-[var(--brand-border)] bg-[var(--bg-card)] py-2 pl-4 pr-2 shadow-[var(--shadow-floating)]">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
+            <GitCompareArrows className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
+            <span className="num-tabular">{savedItems.length}</span> tersimpan
+          </span>
+          <button
+            type="button"
+            onClick={() => setCompareOpen(true)}
+            className="min-h-9 rounded-full bg-[var(--brand)] px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[var(--brand-hover)]"
+          >
+            Bandingkan
+          </button>
+        </div>
+      )}
+
+      <TravelerFilterDrawer
+        open={filterDrawerOpen}
+        onClose={() => setFilterDrawerOpen(false)}
+        totalMatches={travelerEvaluation.filteredCount}
+      />
+
+      <CompareHotelsDrawer
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        items={savedItems}
+        allGlobalResults={travelerEvaluation.allGlobalResults}
+        onRemove={(code) => setSavedCodes((prev) => prev.filter((c) => c !== code))}
+        onClearAll={() => {
+          setSavedCodes([]);
+          setCompareOpen(false);
+        }}
+        onOpenDetail={handleOpenDetail}
+      />
 
       <HotelDetailModal
         item={detailHotelItem}
-        allVisibleResults={travelerEvaluation.visibleResults}
+        allVisibleResults={displayedResults}
+        allGlobalResults={travelerEvaluation.allGlobalResults}
+        isSaved={detailHotelItem ? savedCodes.includes(detailHotelItem.hotel.code) : false}
+        onToggleSave={handleToggleSave}
+        onShare={handleShareLink}
         onClose={() => setDetailHotelCode(null)}
         onSelectHotelCode={(code) => handleOpenDetail(code)}
-        onOpenAudit={() => navigate("/audit")}
+        onOpenAudit={(code) => openTechnicalAudit(code)}
       />
 
       <TravelerOnboardingModal
         mode={onboardingMode}
         onModeChange={setOnboardingMode}
-        onCompleteAndStartTour={handleStartTourFromOnboarding}
-        onCompleteAndOpenDetail={handleOpenDetailFromOnboarding}
-        onDismissToPage={handleDismissOnboarding}
+        onCompleteAndStartTour={() => {
+          setOnboardingMode('closed');
+          setTourOpen(true);
+        }}
+        onCompleteAndOpenDetail={(code) => {
+          setOnboardingMode('closed');
+          handleOpenDetail(code);
+        }}
+        onDismissToPage={() => setOnboardingMode('closed')}
       />
 
       <WebsiteGuideTour open={tourOpen} onClose={() => setTourOpen(false)} />
+      <ToastNotice message={toastMessage} />
     </div>
   );
 }

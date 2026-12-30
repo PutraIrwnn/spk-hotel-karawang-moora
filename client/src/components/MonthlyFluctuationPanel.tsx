@@ -22,11 +22,11 @@ interface MonthlyFluctuationPanelProps {
 type ChartMetricMode = 'rank' | 'yi';
 
 const SERIES_COLORS = [
-  '#184D39',
-  '#8C2D14',
-  '#9A5B13',
-  '#235A70',
-  '#633B6E',
+  '#0369A1',
+  '#BE123C',
+  '#B45309',
+  '#0E7490',
+  '#6D28D9',
 ] as const;
 
 export function formatSourceKindLabel(kind: PeriodSourceKind): string {
@@ -201,7 +201,7 @@ export function MonthlyFluctuationPanel({
                 <span
                   className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
                     isCurrent
-                      ? 'border-[#5E8C79] bg-[#123B2B] text-[#F7ECCF]'
+                      ? 'border-sky-300/50 bg-[#075985] text-sky-100'
                       : getSourceKindBadgeClass(summary.sourceKind)
                   }`}
                 >
@@ -212,7 +212,7 @@ export function MonthlyFluctuationPanel({
               <div className="mt-2">
                 <div
                   className={`text-[11px] font-medium ${
-                    isCurrent ? 'text-[#D1E5DC]' : 'text-[var(--ink-muted)]'
+                    isCurrent ? 'text-sky-100' : 'text-[var(--ink-muted)]'
                   }`}
                 >
                   Peringkat #01 Bulan Ini
@@ -223,7 +223,7 @@ export function MonthlyFluctuationPanel({
                   </span>
                   <span
                     className={`num-tabular shrink-0 text-sm font-bold ${
-                      isCurrent ? 'text-[#F7ECCF]' : 'text-[var(--brand-pine)]'
+                      isCurrent ? 'text-amber-200' : 'text-[var(--brand-pine)]'
                     }`}
                   >
                     {summary.topYi > 0 ? '+' : ''}
@@ -238,7 +238,7 @@ export function MonthlyFluctuationPanel({
 
       {/* SVG Bump / Yi Line Chart */}
       {multiPeriod ? (
-        <div className="border-b border-[var(--border-hairline)] bg-[#FAF6EE] p-4">
+        <div className="border-b border-[var(--border-hairline)] bg-[#F0F9FF]/50 p-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-secondary)]">
             <span className="font-semibold text-[var(--ink-primary)]">
               {metricMode === 'rank'
@@ -268,7 +268,7 @@ export function MonthlyFluctuationPanel({
                             y1={y}
                             x2={svgW - padR}
                             y2={y}
-                            stroke="#E2D9C8"
+                            stroke="#E2E8F0"
                             strokeWidth="1"
                             strokeDasharray="3 4"
                           />
@@ -278,7 +278,7 @@ export function MonthlyFluctuationPanel({
                             textAnchor="end"
                             fontSize="10"
                             fontWeight="700"
-                            fill="#52473E"
+                            fill="#475569"
                             style={{ fontVariantNumeric: 'tabular-nums' }}
                           >
                             #{rank}
@@ -296,7 +296,7 @@ export function MonthlyFluctuationPanel({
                           y1={y}
                           x2={svgW - padR}
                           y2={y}
-                          stroke={isZero ? '#786B5E' : '#E2D9C8'}
+                          stroke={isZero ? '#64748B' : '#E2E8F0'}
                           strokeWidth={isZero ? '1.3' : '1'}
                           strokeDasharray={isZero ? '4 3' : '3 4'}
                         />
@@ -306,7 +306,7 @@ export function MonthlyFluctuationPanel({
                           textAnchor="end"
                           fontSize="9.5"
                           fontWeight={isZero ? '700' : '600'}
-                          fill="#52473E"
+                          fill="#475569"
                           style={{ fontVariantNumeric: 'tabular-nums' }}
                         >
                           {val > 0 ? '+' : ''}
@@ -327,7 +327,7 @@ export function MonthlyFluctuationPanel({
                       y1={padT}
                       x2={x}
                       y2={svgH - padB}
-                      stroke={isCurrent ? '#184D39' : '#D5CBBA'}
+                      stroke={isCurrent ? '#0369A1' : '#CBD5E1'}
                       strokeWidth={isCurrent ? '1.8' : '1'}
                       strokeDasharray={isCurrent ? undefined : '3 4'}
                     />
@@ -337,7 +337,7 @@ export function MonthlyFluctuationPanel({
                       textAnchor="middle"
                       fontSize="10.5"
                       fontWeight={isCurrent ? '800' : '600'}
-                      fill={isCurrent ? '#184D39' : '#52473E'}
+                      fill={isCurrent ? '#0369A1' : '#475569'}
                       style={{ fontVariantNumeric: 'tabular-nums' }}
                     >
                       {summary.periodKey}
@@ -368,7 +368,7 @@ export function MonthlyFluctuationPanel({
                     <polyline
                       points={polyPts}
                       fill="none"
-                      stroke="#FAF6EE"
+                      stroke="#F0F9FF"
                       strokeWidth={isHighlighted ? '6' : '4.5'}
                       strokeLinecap="round"
                       strokeLinejoin="round"
@@ -388,7 +388,7 @@ export function MonthlyFluctuationPanel({
                           cx={c.x}
                           cy={c.y}
                           r={isHighlighted ? '6' : '4.6'}
-                          fill="#FCFBF7"
+                          fill="#FFFFFF"
                           stroke={color}
                           strokeWidth="2.4"
                         />

@@ -1,0 +1,34 @@
+{
+  "entries": [
+    {
+      "path": "~/.gemini/config/plugins/antislop/skills"
+    },
+    {
+      "path": "~/.gemini/config/plugins/egm/skills"
+    },
+    {
+      "path": "~/.gemini/config/plugins/impeccable/skills"
+    },
+    {
+      "path": "~/.gemini/config/plugins/mattpocock-skills/skills/engineering"
+    },
+    {
+      "path": "~/.gemini/config/plugins/mattpocock-skills/skills/productivity"
+    },
+    {
+      "path": "~/.gemini/config/plugins/ponytail/skills"
+    },
+    {
+      "path": "~/.gemini/config/plugins/superpowers/skills"
+    },
+    {
+      "path": "~/.gemini/config/plugins/taste-skill/skills"
+    },
+    {
+      "path": "~/.gemini/config/plugins/ui-ux-pro-max/.claude/skills"
+    },
+    {
+      "path": "~/.gemini/config/plugins/unslop/skills"
+    }
+  ]
+}

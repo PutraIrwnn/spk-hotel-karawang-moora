@@ -1,537 +1,602 @@
-import { ExternalLink, MapPin, Navigation, Route } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import {
+  ExternalLink,
+  LocateFixed,
+  MapPin,
+  Navigation,
+  Route,
+  WifiOff,
+} from 'lucide-react';
 import { formatDecimal4, formatRupiah } from '@shared/moora.ts';
-import { projectKarawangCoordToSvg, TOLL_GATES } from '@shared/rubric.ts';
+import { TOLL_GATES } from '@shared/rubric.ts';
 import type { MooraHotelResult } from '@shared/types.ts';
 import { getGoogleMapsDirectionsUrl } from '../lib/hotelDossier.ts';
+import {
+  computeMatchPercent,
+  estimateDriveMinutes,
+  formatGateShort,
+} from '../lib/hotelMatch.ts';
 import { getHotelVisualProfile } from '../lib/hotelVisuals.ts';
+import { buildMapBeaconHtml } from './RuteInapMark.tsx';
 
 interface KarawangCorridorMapProps {
   results: MooraHotelResult[];
+  allGlobalResults?: readonly MooraHotelResult[];
   selectedCode: string | null;
+  hoveredCode?: string | null;
+  onHoverHotel?: (code: string | null) => void;
   onSelectHotel: (code: string) => void;
   onOpenDetail?: (code: string) => void;
   compact?: boolean;
+  showTechnicalScore?: boolean;
 }
 
-interface PlacedMapPin {
-  item: MooraHotelResult;
-  anchorX: number;
-  anchorY: number;
-  displayX: number;
-  displayY: number;
-  isOutOfCorridor: boolean;
-}
+const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ESRI_STREET_URL =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 
-const TOLL_PATH_COORDS: readonly [number, number][] = [
-  [-6.344, 107.26],
-  [-6.349, 107.2775],
-  [-6.354, 107.322],
-  [-6.3575, 107.3675],
-  [-6.361, 107.42],
-];
-
-const ARTERIAL_BARAT_COORDS: readonly [number, number][] = [
-  [-6.349, 107.2775],
-  [-6.332, 107.284],
-  [-6.318, 107.291],
-  [-6.304, 107.302],
-  [-6.298, 107.319],
-];
-
-const ARTERIAL_TIMUR_COORDS: readonly [number, number][] = [
-  [-6.3575, 107.3675],
-  [-6.348, 107.371],
-  [-6.356, 107.392],
-  [-6.367, 107.416],
-];
-
-const CITARUM_COORDS: readonly [number, number][] = [
-  [-6.296, 107.276],
-  [-6.314, 107.274],
-  [-6.332, 107.268],
-  [-6.352, 107.263],
-  [-6.369, 107.269],
-];
-
-const MERIDIAN_LNGS = [107.28, 107.32, 107.36, 107.4] as const;
-const PARALLEL_LATS = [-6.31, -6.33, -6.35] as const;
-
-function coordsToSvgPoints(coords: readonly [number, number][]): string {
-  return coords
-    .map(([lat, lng]) => {
-      const pt = projectKarawangCoordToSvg(lat, lng);
-      return `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
-    })
-    .join(' ');
-}
-
-function layoutMapPins(results: MooraHotelResult[]): PlacedMapPin[] {
-  const nodes: PlacedMapPin[] = results.map((item) => {
-    const pt = projectKarawangCoordToSvg(item.hotel.latitude, item.hotel.longitude);
-    return {
-      item,
-      anchorX: pt.x,
-      anchorY: pt.y,
-      displayX: pt.x,
-      displayY: pt.y,
-      isOutOfCorridor: pt.isOutOfCorridor,
-    };
-  });
-
-  // Deterministic pairwise relaxation keeps neighboring pins legible without mutating core projection.
-  const minDist = 31;
-  for (let iter = 0; iter < 18; iter++) {
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const a = nodes[i]!;
-        const b = nodes[j]!;
-        let dx = b.displayX - a.displayX;
-        let dy = b.displayY - a.displayY;
-        let dist = Math.hypot(dx, dy);
-
-        if (dist < 0.5) {
-          const angle = ((i + j) % 6) * (Math.PI / 3);
-          dx = Math.cos(angle);
-          dy = Math.sin(angle);
-          dist = 1;
-        }
-
-        if (dist < minDist) {
-          const push = (minDist - dist) * 0.52;
-          const ux = dx / dist;
-          const uy = dy / dist;
-          a.displayX -= ux * push;
-          a.displayY -= uy * push;
-          b.displayX += ux * push;
-          b.displayY += uy * push;
-        }
-      }
-    }
-
-    for (const node of nodes) {
-      node.displayX = Math.min(750, Math.max(50, node.displayX));
-      node.displayY = Math.min(388, Math.max(48, node.displayY));
-    }
+function formatCompactPrice(rateIdr: number): string {
+  if (rateIdr >= 1_000_000) {
+    const jt = (rateIdr / 1_000_000).toFixed(rateIdr % 100_000 === 0 ? 1 : 2);
+    return `${jt.replace('.', ',')}jt`;
   }
+  return `${Math.round(rateIdr / 1000)}rb`;
+}
 
-  return nodes;
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function KarawangCorridorMap({
   results,
+  allGlobalResults,
   selectedCode,
+  hoveredCode,
+  onHoverHotel,
   onSelectHotel,
   onOpenDetail,
   compact = false,
+  showTechnicalScore = false,
 }: KarawangCorridorMapProps) {
-  const placedPins = layoutMapPins(results);
-  const selectedPin =
-    placedPins.find((p) => p.item.hotel.code === selectedCode) ?? placedPins[0] ?? null;
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const markersByCodeRef = useRef<Map<string, L.Marker>>(new Map());
+  const routeLineRef = useRef<L.Polyline | null>(null);
+  const popupRef = useRef<L.Popup | null>(null);
+  const tileErrorCountRef = useRef(0);
+  const activeTileProviderRef = useRef<'osm' | 'esri'>('osm');
+  const hasUserInteractedRef = useRef(false);
+  const prevSelectedCodeRef = useRef<string | null>(selectedCode);
 
-  const tollBarat = projectKarawangCoordToSvg(
-    TOLL_GATES['GT Karawang Barat'].latitude,
-    TOLL_GATES['GT Karawang Barat'].longitude,
-  );
-  const tollTimur = projectKarawangCoordToSvg(
-    TOLL_GATES['GT Karawang Timur'].latitude,
-    TOLL_GATES['GT Karawang Timur'].longitude,
+  const [tileOffline, setTileOffline] = useState(false);
+  const [mapZoom, setMapZoom] = useState(13);
+
+  const selectedItem =
+    results.find((r) => r.hotel.code === selectedCode) ?? results[0] ?? null;
+
+  const onSelectRef = useRef(onSelectHotel);
+  onSelectRef.current = onSelectHotel;
+
+  const onHoverRef = useRef(onHoverHotel);
+  onHoverRef.current = onHoverHotel;
+
+  const onOpenDetailRef = useRef(onOpenDetail);
+  onOpenDetailRef.current = onOpenDetail;
+
+  const buildPopupHtml = useCallback(
+    (item: MooraHotelResult): string => {
+      const visual = getHotelVisualProfile(item.hotel);
+      const matchPct = computeMatchPercent(item, allGlobalResults ?? results);
+      const driveMins = estimateDriveMinutes(item.hotel.tollDistanceKm);
+      const distLabel = item.hotel.tollDistanceKm.toFixed(1).replace('.', ',');
+      const ratingLabel = item.hotel.reviewRating.toFixed(1).replace('.', ',');
+      const badge = showTechnicalScore
+        ? `Yi ${formatDecimal4(item.yi)}`
+        : `${matchPct}% Cocok`;
+
+      return `
+        <div style="background:#ffffff;">
+          <div style="position:relative;height:96px;background:#f1f5f9;overflow:hidden;">
+            <img src="${escapeHtml(visual.src)}" alt="${escapeHtml(item.hotel.name)}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+            <span style="position:absolute;left:8px;top:8px;background:#0369a1;color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;">#${item.rank} · ${escapeHtml(badge)}</span>
+          </div>
+          <div style="padding:10px 12px;">
+            <div style="font-size:13px;font-weight:700;color:#0f172a;line-height:1.25;">${escapeHtml(item.hotel.name)}</div>
+            <div style="font-size:11px;color:#475569;margin-top:3px;">★${item.hotel.starClass} (${ratingLabel}) · ${distLabel} km (±${driveMins} mnt)</div>
+            <div style="font-size:11px;color:#64748b;margin-top:1px;">${escapeHtml(formatGateShort(item.hotel.nearestTollGate))}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding-top:8px;border-top:1px solid #f1f5f9;">
+              <div>
+                <div style="font-size:13.5px;font-weight:700;color:#0f172a;font-variant-numeric:tabular-nums;">${escapeHtml(formatRupiah(item.hotel.roomRateIdr))}</div>
+                <div style="font-size:10px;color:#64748b;">per malam</div>
+              </div>
+              ${
+                onOpenDetailRef.current
+                  ? `<button type="button" data-open-hotel="${escapeHtml(item.hotel.code)}" style="background:#0369a1;color:#fff;border:0;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:600;cursor:pointer;">Lihat Detail</button>`
+                  : ''
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    },
+    [allGlobalResults, results, showTechnicalScore],
   );
 
-  const hasOutOfCorridor = placedPins.some((p) => p.isOutOfCorridor);
+  const openHotelPopup = useCallback(
+    (item: MooraHotelResult, zoomIn: boolean) => {
+      const map = mapInstanceRef.current;
+      if (!map) return;
+
+      const targetLatLng = L.latLng(item.hotel.latitude, item.hotel.longitude);
+
+      if (zoomIn) {
+        map.flyTo(targetLatLng, Math.max(map.getZoom(), 15), {
+          duration: 0.65,
+          easeLinearity: 0.25,
+        });
+      }
+
+      if (!popupRef.current) {
+        popupRef.current = L.popup({
+          className: 'hotel-map-popup',
+          offset: [0, -56],
+          autoPan: true,
+          autoPanPadding: [30, 30],
+          closeButton: true,
+        });
+      }
+
+      popupRef.current
+        .setLatLng(targetLatLng)
+        .setContent(buildPopupHtml(item))
+        .openOn(map);
+    },
+    [buildPopupHtml],
+  );
+
+  const fitAllResults = useCallback(
+    (animate = true) => {
+      const map = mapInstanceRef.current;
+      if (!map || results.length === 0) return;
+
+      if (popupRef.current) {
+        map.closePopup(popupRef.current);
+      }
+
+      const pts: L.LatLngExpression[] = results.map((r) => [
+        r.hotel.latitude,
+        r.hotel.longitude,
+      ]);
+      pts.push([
+        TOLL_GATES['GT Karawang Barat'].latitude,
+        TOLL_GATES['GT Karawang Barat'].longitude,
+      ]);
+      pts.push([
+        TOLL_GATES['GT Karawang Timur'].latitude,
+        TOLL_GATES['GT Karawang Timur'].longitude,
+      ]);
+
+      map.flyToBounds(L.latLngBounds(pts), {
+        padding: [36, 36],
+        maxZoom: 14,
+        animate,
+        duration: 0.65,
+      });
+    },
+    [results],
+  );
+
+  // Initialize Leaflet map once
+  useEffect(() => {
+    const container = mapContainerRef.current;
+    if (!container || mapInstanceRef.current) return;
+
+    const map = L.map(container, {
+      center: [-6.332, 107.295],
+      zoom: 13,
+      zoomControl: false,
+      scrollWheelZoom: true,
+    });
+
+    L.control.zoom({ position: 'topright' }).addTo(map);
+    map.on('zoomend', () => setMapZoom(map.getZoom()));
+
+    // Wire clicks on popup CTA button cleanly
+    map.on('popupopen', (e) => {
+      const el = e.popup.getElement();
+      if (!el) return;
+      const btn = el.querySelector<HTMLButtonElement>('[data-open-hotel]');
+      if (btn) {
+        btn.onclick = () => {
+          const code = btn.getAttribute('data-open-hotel');
+          if (code && onOpenDetailRef.current) {
+            onOpenDetailRef.current(code);
+          }
+        };
+      }
+    });
+
+    const attachTiles = (provider: 'osm' | 'esri') => {
+      activeTileProviderRef.current = provider;
+      tileErrorCountRef.current = 0;
+
+      const tileUrl = provider === 'osm' ? OSM_URL : ESRI_STREET_URL;
+      const attribution =
+        provider === 'osm'
+          ? '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>'
+          : 'Tiles &copy; Esri';
+
+      const layer = L.tileLayer(tileUrl, {
+        attribution,
+        maxZoom: 19,
+      });
+
+      layer.on('tileload', () => setTileOffline(false));
+      layer.on('tileerror', () => {
+        tileErrorCountRef.current += 1;
+        if (tileErrorCountRef.current >= 4) {
+          if (activeTileProviderRef.current === 'osm') {
+            map.removeLayer(layer);
+            attachTiles('esri');
+          } else {
+            setTileOffline(true);
+          }
+        }
+      });
+
+      layer.addTo(map);
+    };
+
+    attachTiles('osm');
+
+    const group = L.layerGroup().addTo(map);
+    mapInstanceRef.current = map;
+    layerGroupRef.current = group;
+
+    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 120);
+
+    return () => {
+      window.clearTimeout(resizeTimer);
+      map.remove();
+      mapInstanceRef.current = null;
+      layerGroupRef.current = null;
+      routeLineRef.current = null;
+      popupRef.current = null;
+    };
+  }, []);
+
+  // Initial fit & refit when filtered hotel list size changes
+  useEffect(() => {
+    fitAllResults(false);
+  }, [results.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Smooth zoom-in & open popup whenever selected hotel changes via card/pin click
+  useEffect(() => {
+    if (prevSelectedCodeRef.current === selectedCode) return;
+    prevSelectedCodeRef.current = selectedCode;
+    if (!hasUserInteractedRef.current && !selectedCode) return;
+    if (selectedItem && hasUserInteractedRef.current) {
+      openHotelPopup(selectedItem, true);
+    }
+    hasUserInteractedRef.current = true;
+  }, [selectedCode, selectedItem, openHotelPopup]);
+
+  // Sync markers, toll gates, and zoom-aware anti-overlap
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    const group = layerGroupRef.current;
+    if (!map || !group) return;
+
+    group.clearLayers();
+    markersByCodeRef.current.clear();
+    if (routeLineRef.current) {
+      map.removeLayer(routeLineRef.current);
+      routeLineRef.current = null;
+    }
+
+    const gates = [
+      TOLL_GATES['GT Karawang Barat'],
+      TOLL_GATES['GT Karawang Timur'],
+    ];
+    for (const gate of gates) {
+      const shortName =
+        gate.name === 'GT Karawang Barat' ? 'GT Krw Barat' : 'GT Krw Timur';
+      const icon = L.divIcon({
+        className: 'leaflet-hotel-marker',
+        html: `<div class="toll-map-pin"><span class="toll-map-dot"></span><span>${escapeHtml(shortName)}</span></div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      });
+      L.marker([gate.latitude, gate.longitude], {
+        icon,
+        interactive: false,
+        zIndexOffset: -50,
+      }).addTo(group);
+    }
+
+    if (selectedItem) {
+      const gate = TOLL_GATES[selectedItem.hotel.nearestTollGate];
+      routeLineRef.current = L.polyline(
+        [
+          [gate.latitude, gate.longitude],
+          [selectedItem.hotel.latitude, selectedItem.hotel.longitude],
+        ],
+        {
+          color: '#0369A1',
+          weight: 3,
+          opacity: 0.85,
+          dashArray: '7 7',
+          className: 'map-route-flow',
+        },
+      ).addTo(map);
+    }
+
+    const showAllPills = mapZoom >= 14;
+
+    const nodes = results.map((item) => {
+      const pt = map.latLngToContainerPoint([
+        item.hotel.latitude,
+        item.hotel.longitude,
+      ]);
+      const isSelected = item.hotel.code === selectedItem?.hotel.code;
+      const isTop1 = item.rank === 1;
+      const asPill = showAllPills || isSelected || isTop1;
+      const priceText = formatCompactPrice(item.hotel.roomRateIdr);
+      const label = isTop1 ? `#1 · ${priceText}` : priceText;
+      const w = asPill ? Math.max(54, label.length * 6.4 + 18) : 26;
+      const h = 24;
+      return {
+        item,
+        isSelected,
+        isTop1,
+        asPill,
+        label,
+        ax: pt.x,
+        ay: pt.y,
+        x: pt.x,
+        y: pt.y,
+        w,
+        h,
+      };
+    });
+
+    for (let iter = 0; iter < 30; iter++) {
+      let moved = false;
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i]!;
+          const b = nodes[j]!;
+          const reqW = (a.w + b.w) / 2 + 5;
+          const reqH = (a.h + b.h) / 2 + 5;
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const ox = reqW - Math.abs(dx);
+          const oy = reqH - Math.abs(dy);
+          if (ox > 0 && oy > 0) {
+            moved = true;
+            if (oy <= ox) {
+              const push = oy * 0.45;
+              const s = dy === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dy);
+              a.y -= s * push;
+              b.y += s * push;
+            } else {
+              const push = ox * 0.45;
+              const s = dx === 0 ? (i % 2 === 0 ? 1 : -1) : Math.sign(dx);
+              a.x -= s * push;
+              b.x += s * push;
+            }
+          }
+        }
+      }
+      if (!moved) break;
+    }
+
+    for (const node of nodes) {
+      const { item, isSelected, isTop1, asPill, label } = node;
+
+      if (isSelected) {
+        const beaconIcon = L.divIcon({
+          className: 'leaflet-hotel-marker',
+          html: buildMapBeaconHtml(label),
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        });
+
+        const selectedMarker = L.marker(
+          [item.hotel.latitude, item.hotel.longitude],
+          {
+            icon: beaconIcon,
+            zIndexOffset: 1100,
+          },
+        );
+
+        selectedMarker.on('click', () => {
+          hasUserInteractedRef.current = true;
+          onSelectRef.current(item.hotel.code);
+          openHotelPopup(item, true);
+        });
+        selectedMarker.on('mouseover', () => onHoverRef.current?.(item.hotel.code));
+        selectedMarker.on('mouseout', () => onHoverRef.current?.(null));
+
+        selectedMarker.addTo(group);
+        markersByCodeRef.current.set(item.hotel.code, selectedMarker);
+        continue;
+      }
+
+      const shifted = Math.hypot(node.x - node.ax, node.y - node.ay) > 4;
+
+      if (shifted) {
+        L.circleMarker([item.hotel.latitude, item.hotel.longitude], {
+          radius: 3.5,
+          color: '#FFFFFF',
+          weight: 1.5,
+          fillColor: '#0369A1',
+          fillOpacity: 1,
+          interactive: false,
+        }).addTo(group);
+      }
+
+      const displayLatLng = shifted
+        ? map.containerPointToLatLng([node.x, node.y])
+        : L.latLng(item.hotel.latitude, item.hotel.longitude);
+
+      const html = asPill
+        ? `<div class="${['hotel-map-pill', isTop1 ? 'is-top' : ''].filter(Boolean).join(' ')}">${escapeHtml(label)}</div>`
+        : `<div class="${['hotel-map-dot', isTop1 ? 'is-top' : ''].filter(Boolean).join(' ')}">${item.rank}</div>`;
+
+      const icon = L.divIcon({
+        className: 'leaflet-hotel-marker',
+        html,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
+      });
+
+      const marker = L.marker(displayLatLng, {
+        icon,
+        zIndexOffset: isTop1 ? 500 : asPill ? 200 : 100,
+      });
+
+      marker.on('click', () => {
+        hasUserInteractedRef.current = true;
+        onSelectRef.current(item.hotel.code);
+        openHotelPopup(item, true);
+      });
+      marker.on('mouseover', () => onHoverRef.current?.(item.hotel.code));
+      marker.on('mouseout', () => onHoverRef.current?.(null));
+
+      marker.addTo(group);
+      markersByCodeRef.current.set(item.hotel.code, marker);
+    }
+  }, [results, selectedItem, mapZoom, openHotelPopup]);
+
+  // Lightweight flicker-free hover highlight sync from hotel cards -> map pins
+  useEffect(() => {
+    for (const [code, marker] of markersByCodeRef.current.entries()) {
+      const el = marker.getElement();
+      if (!el) continue;
+      const target = el.querySelector('.hotel-map-pill, .hotel-map-dot');
+      if (target) {
+        target.classList.toggle('is-hovered', code === hoveredCode);
+      }
+    }
+  }, [hoveredCode]);
 
   return (
-    <section className="ledger-section overflow-hidden" aria-label="Peta skematik koridor hotel Karawang">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/60 px-4 py-3">
-        <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">
-          Peta Koridor Tol Jakarta–Cikampek &amp; Sebaran Hotel
-        </h3>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--ink-secondary)]">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--brand-pine)]" />
-            Peringkat Terpilih / Top 3
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-2.5 rotate-45 border border-[#5E3B08] bg-[#E8B84B]" />
-            Gerbang Tol (KM 47 &amp; KM 54)
-          </span>
-          {hasOutOfCorridor && (
-            <span className="inline-flex items-center gap-1.5 text-[var(--cost-terracotta)]">
-              <span className="inline-block h-2.5 w-2.5 rounded-full border border-dashed border-[var(--cost-terracotta)] bg-[var(--cost-terracotta-soft)]" />
-              Luar Koridor Peta Utama
-            </span>
-          )}
+    <section
+      className="overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] shadow-[var(--shadow-card)]"
+      aria-label="Peta interaktif lokasi hotel Karawang"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-4 py-3">
+        <div>
+          <h3 className="text-sm font-bold text-[var(--ink-primary)]">
+            Peta Lokasi Hotel
+          </h3>
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            Klik titik hotel untuk zoom &amp; lihat detail langsung
+          </p>
         </div>
-      </div>
 
-      <div className="relative bg-[#F7F3EB]">
-        <svg
-          viewBox="0 0 800 440"
-          className="block h-auto w-full select-none"
-          role="img"
-          aria-label="Peta skematik posisi hotel relatif terhadap Gerbang Tol Karawang Barat KM 47 dan Karawang Timur KM 54"
+        <button
+          type="button"
+          onClick={() => fitAllResults(true)}
+          className="min-h-8 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-secondary)] transition-colors hover:border-[var(--brand-border)] hover:text-[var(--brand-ink)]"
         >
-          <rect x="0" y="0" width="800" height="440" fill="#F7F3EB" />
-          <rect x="32" y="32" width="736" height="376" rx="8" fill="#FAF6EE" stroke="#C7BCA9" strokeWidth="1.2" />
-
-          {MERIDIAN_LNGS.map((lng) => {
-            const x = projectKarawangCoordToSvg(-6.33, lng).x;
-            return (
-              <g key={lng}>
-                <line x1={x} y1="32" x2={x} y2="408" stroke="#E5DEC9" strokeWidth="1" strokeDasharray="3 4" />
-                <text
-                  x={x}
-                  y="24"
-                  textAnchor="middle"
-                  fontSize="9.5"
-                  fontWeight="600"
-                  fill="#5A4E40"
-                  style={{ fontVariantNumeric: 'tabular-nums' }}
-                >
-                  {lng.toFixed(2).replace('.', ',')}°BT
-                </text>
-              </g>
-            );
-          })}
-
-          {PARALLEL_LATS.map((lat) => {
-            const y = projectKarawangCoordToSvg(lat, 107.3).y;
-            return (
-              <g key={lat}>
-                <line x1="32" y1={y} x2="768" y2={y} stroke="#E5DEC9" strokeWidth="1" strokeDasharray="3 4" />
-                <text
-                  x="762"
-                  y={y - 4}
-                  textAnchor="end"
-                  fontSize="9.5"
-                  fontWeight="600"
-                  fill="#5A4E40"
-                  style={{ fontVariantNumeric: 'tabular-nums' }}
-                >
-                  {Math.abs(lat).toFixed(2).replace('.', ',')}°LS
-                </text>
-              </g>
-            );
-          })}
-
-          <polyline
-            points={coordsToSvgPoints(CITARUM_COORDS)}
-            fill="none"
-            stroke="#C2DCE3"
-            strokeWidth="8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <text
-            x="58"
-            y="142"
-            fontSize="10"
-            fill="#3E5860"
-            fontWeight="700"
-            transform="rotate(-76 58 142)"
-            style={{ paintOrder: 'stroke', stroke: '#FAF6EE', strokeWidth: 3.5, strokeLinejoin: 'round' }}
-          >
-            Sungai Citarum
-          </text>
-
-          <g
-            fontSize="10.5"
-            fill="#5A4E40"
-            fontWeight="700"
-            letterSpacing="0.04em"
-            style={{ paintOrder: 'stroke', stroke: '#FAF6EE', strokeWidth: 4, strokeLinejoin: 'round' }}
-          >
-            <text x="366" y="54">
-              PUSAT KOTA KARAWANG / TUPAREV
-            </text>
-            <text x="104" y="128">
-              GALUH MAS · TELUKJAMBE BARAT
-            </text>
-            <text x="412" y="236">
-              TELUKJAMBE TIMUR
-            </text>
-            <text x="556" y="395">
-              KLARI · KOSAMBI / SURYACIPTA
-            </text>
-            <text x="48" y="395">
-              KORIDOR KIIC · BARAT
-            </text>
-          </g>
-
-          <polyline
-            points={coordsToSvgPoints(ARTERIAL_BARAT_COORDS)}
-            fill="none"
-            stroke="#D6CAB5"
-            strokeWidth="5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <polyline
-            points={coordsToSvgPoints(ARTERIAL_TIMUR_COORDS)}
-            fill="none"
-            stroke="#D6CAB5"
-            strokeWidth="5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-
-          <polyline
-            points={coordsToSvgPoints(TOLL_PATH_COORDS)}
-            fill="none"
-            stroke="#8B5E2E"
-            strokeWidth="9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <polyline
-            points={coordsToSvgPoints(TOLL_PATH_COORDS)}
-            fill="none"
-            stroke="#F5EDE0"
-            strokeWidth="1.6"
-            strokeDasharray="8 6"
-            strokeLinecap="round"
-          />
-          <g transform="translate(362, 372)">
-            <rect x="-148" y="-11" width="296" height="20" rx="4" fill="#FCFBF7" stroke="#8B6F43" strokeWidth="1" />
-            <text x="0" y="2.5" fontSize="10" fill="#5E3B08" fontWeight="700" textAnchor="middle">
-              Jalan Tol Jakarta–Cikampek (Arah Timur / Cikampek)
-            </text>
-          </g>
-
-          <g transform={`translate(${tollBarat.x}, ${tollBarat.y})`}>
-            <polygon points="0,-10 10,0 0,10 -10,0" fill="#E8B84B" stroke="#5E3B08" strokeWidth="1.8" />
-            <rect x="-80" y="13" width="160" height="21" rx="4" fill="#FCFBF7" stroke="#8B6F43" strokeWidth="1" />
-            <text x="0" y="27" fontSize="9.5" fill="#5E3B08" fontWeight="700" textAnchor="middle">
-              GT Karawang Barat · KM 47
-            </text>
-          </g>
-
-          <g transform={`translate(${tollTimur.x}, ${tollTimur.y})`}>
-            <polygon points="0,-10 10,0 0,10 -10,0" fill="#E8B84B" stroke="#5E3B08" strokeWidth="1.8" />
-            <rect x="-80" y="-35" width="160" height="21" rx="4" fill="#FCFBF7" stroke="#8B6F43" strokeWidth="1" />
-            <text x="0" y="-21" fontSize="9.5" fill="#5E3B08" fontWeight="700" textAnchor="middle">
-              GT Karawang Timur · KM 54
-            </text>
-          </g>
-
-          {selectedPin && (
-            (() => {
-              const gate = TOLL_GATES[selectedPin.item.hotel.nearestTollGate];
-              const gatePt = projectKarawangCoordToSvg(gate.latitude, gate.longitude);
-              return (
-                <line
-                  x1={selectedPin.displayX}
-                  y1={selectedPin.displayY}
-                  x2={gatePt.x}
-                  y2={gatePt.y}
-                  stroke="#184D39"
-                  strokeWidth="1.8"
-                  strokeDasharray="4 4"
-                  opacity="0.8"
-                />
-              );
-            })()
-          )}
-
-          {/* Render descending ranks first so higher priority markers layer cleanly on top. */}
-          {[...placedPins].reverse().map((pin) => {
-            const { item, anchorX, anchorY, displayX, displayY, isOutOfCorridor } = pin;
-            const isSelected = selectedPin?.item.hotel.code === item.hotel.code;
-            const isTop3 = item.rank <= 3;
-            const isDisplaced = Math.hypot(displayX - anchorX, displayY - anchorY) > 3;
-
-            const fill = isSelected
-              ? '#123B2B'
-              : isOutOfCorridor
-                ? '#F9E6E0'
-                : isTop3
-                  ? '#184D39'
-                  : '#FCFBF7';
-            const stroke = isSelected
-              ? '#C9882F'
-              : isOutOfCorridor
-                ? '#8C2D14'
-                : isTop3
-                  ? '#123B2B'
-                  : '#52473E';
-            const textFill = isSelected || (isTop3 && !isOutOfCorridor)
-              ? '#FFFFFF'
-              : isOutOfCorridor
-                ? '#8C2D14'
-                : '#1F1A16';
-
-            return (
-              <g key={item.hotel.code}>
-                {isDisplaced && (
-                  <g pointerEvents="none">
-                    <line
-                      x1={anchorX}
-                      y1={anchorY}
-                      x2={displayX}
-                      y2={displayY}
-                      stroke="#52473E"
-                      strokeWidth="1.2"
-                      strokeDasharray="2.5 2.5"
-                    />
-                    <circle cx={anchorX} cy={anchorY} r="2.8" fill="#52473E" />
-                  </g>
-                )}
-
-                <g
-                  transform={`translate(${displayX}, ${displayY})`}
-                  onClick={() => onSelectHotel(item.hotel.code)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectHotel(item.hotel.code);
-                    }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Peringkat ${item.rank}: ${item.hotel.name}, skor Y ${formatDecimal4(item.yi)}`}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <circle r="22" fill="transparent" />
-                  {isSelected && (
-                    <circle
-                      r="20"
-                      fill="none"
-                      stroke="#C9882F"
-                      strokeWidth="2.4"
-                      opacity="0.9"
-                    />
-                  )}
-                  {isOutOfCorridor && (
-                    <circle
-                      r="17"
-                      fill="none"
-                      stroke="#8C2D14"
-                      strokeWidth="1.4"
-                      strokeDasharray="3 2.5"
-                    />
-                  )}
-                  <circle
-                    r={isSelected ? 14.5 : 12.5}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={isSelected ? 2.5 : 1.7}
-                  />
-                  <text
-                    x="0"
-                    y="3.8"
-                    textAnchor="middle"
-                    fontSize="10"
-                    fontWeight="700"
-                    fill={textFill}
-                    style={{ fontVariantNumeric: 'tabular-nums' }}
-                  >
-                    #{item.rank}
-                  </text>
-                </g>
-              </g>
-            );
-          })}
-
-          {selectedPin && (
-            (() => {
-              const label = `#${selectedPin.item.rank} ${selectedPin.item.hotel.code} · ${selectedPin.item.hotel.name}`;
-              const width = Math.min(276, Math.max(154, label.length * 6.4 + 22));
-              const boxX = Math.min(764 - width, Math.max(36, selectedPin.displayX - width / 2));
-              const aboveY = selectedPin.displayY - 46;
-              const boxY = aboveY >= 36 ? aboveY : Math.min(372, selectedPin.displayY + 22);
-              return (
-                <g transform={`translate(${boxX}, ${boxY})`} pointerEvents="none">
-                  <rect width={width} height="24" rx="6" fill="#1F1A16" opacity="0.95" />
-                  <text
-                    x={width / 2}
-                    y="15.5"
-                    textAnchor="middle"
-                    fontSize="10.5"
-                    fontWeight="600"
-                    fill="#FCFBF7"
-                  >
-                    {label.length > 38 ? `${label.slice(0, 35)}...` : label}
-                  </text>
-                </g>
-              );
-            })()
-          )}
-        </svg>
+          <LocateFixed className="h-3.5 w-3.5" aria-hidden="true" />
+          Tampilkan semua
+        </button>
       </div>
 
-      {selectedPin && (
-        (() => {
-          const selectedItem = selectedPin.item;
-          const selectedVisual = getHotelVisualProfile(selectedItem.hotel);
-          return (
-            <div
-              className={`flex gap-3 border-t border-[var(--border-hairline)] bg-[var(--surface-paper)] px-4 py-3.5 ${
-                compact ? 'flex-col items-start' : 'flex-col sm:flex-row sm:items-center sm:justify-between'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <img
-                  src={selectedVisual.src}
-                  alt={selectedVisual.alt}
-                  className="h-14 w-20 shrink-0 rounded border border-[var(--border-hairline)] bg-[var(--surface-canvas)] object-cover"
-                />
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="num-tabular inline-flex items-center rounded bg-[var(--brand-pine)] px-2 py-0.5 text-xs font-bold text-white">
-                      #{selectedItem.rank} · {selectedItem.hotel.code}
-                    </span>
-                    <span className="font-display text-base font-semibold text-[var(--ink-primary)]">
-                      {selectedItem.hotel.name}
-                    </span>
-                    {selectedPin.isOutOfCorridor && (
-                      <span className="rounded border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] px-2 py-0.5 text-xs font-semibold text-[var(--cost-terracotta)]">
-                        Luar Koridor Peta Utama
-                      </span>
-                    )}
-                  </div>
-                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--ink-secondary)]">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-                      {selectedItem.hotel.area}
-                    </span>
-                    <span className="num-tabular inline-flex items-center gap-1">
-                      <Navigation className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-                      {selectedItem.hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km ke {selectedItem.hotel.nearestTollGate}
-                    </span>
-                    <span className="num-tabular font-semibold text-[var(--ink-primary)]">
-                      {formatRupiah(selectedItem.hotel.roomRateIdr)} / malam
-                    </span>
-                    <span className="num-tabular font-bold text-[var(--brand-pine)]">
-                      Skor Y<sub>i</sub>: {formatDecimal4(selectedItem.yi)}
-                    </span>
-                  </p>
-                </div>
-              </div>
+      <div className="relative h-[420px] w-full sm:h-[460px]">
+        <div ref={mapContainerRef} className="h-full w-full" />
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {onOpenDetail && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenDetail(selectedItem.hotel.code)}
-                    className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--brand-pine)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-pine-hover)]"
-                  >
-                    <Route className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Detail &amp; Rute</span>
-                  </button>
-                )}
-                <a
-                  href={getGoogleMapsDirectionsUrl(selectedItem.hotel)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-11 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-pine)] hover:bg-[var(--brand-pine-soft)] hover:text-[var(--brand-pine)]"
-                >
-                  Rute Google Maps
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
+        {tileOffline && (
+          <div className="pointer-events-none absolute left-3 top-3 z-[400] inline-flex items-center gap-1.5 rounded-lg border border-[var(--warm-border)] bg-[var(--warm-bg)]/95 px-2.5 py-1.5 text-[11px] font-semibold text-[var(--warm-ink)] shadow-sm">
+            <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Peta jalan butuh koneksi internet</span>
+          </div>
+        )}
+      </div>
+
+      {selectedItem && (() => {
+        const selectedVisual = getHotelVisualProfile(selectedItem.hotel);
+        const matchPct = computeMatchPercent(
+          selectedItem,
+          allGlobalResults ?? results,
+        );
+        const driveMins = estimateDriveMinutes(selectedItem.hotel.tollDistanceKm);
+        return (
+          <div
+            className={`flex gap-3 border-t border-[var(--border-hairline)] bg-[var(--bg-card)] px-4 py-3.5 ${
+              compact ? 'flex-col items-stretch' : 'flex-col sm:flex-row sm:items-center sm:justify-between'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <img
+                src={selectedVisual.src}
+                alt={selectedVisual.alt}
+                className="h-14 w-20 shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] object-cover"
+              />
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="num-tabular inline-flex items-center rounded-md bg-[var(--brand-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-ink)]">
+                    #{selectedItem.rank} ·{' '}
+                    {showTechnicalScore
+                      ? `Yi ${formatDecimal4(selectedItem.yi)}`
+                      : `${matchPct}% Cocok`}
+                  </span>
+                  <span className="num-tabular text-[11px] font-bold text-[var(--ink-primary)]">
+                    {formatRupiah(selectedItem.hotel.roomRateIdr)}
+                    <span className="font-normal text-[var(--ink-muted)]">/mlm</span>
+                  </span>
+                </div>
+                <div className="truncate text-sm font-bold text-[var(--ink-primary)]">
+                  {selectedItem.hotel.name}
+                </div>
+                <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[var(--ink-secondary)]">
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden="true" />
+                    {selectedItem.hotel.area}
+                  </span>
+                  <span className="num-tabular inline-flex items-center gap-1">
+                    <Navigation className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden="true" />
+                    {selectedItem.hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km (±{driveMins} mnt) ·{' '}
+                    {formatGateShort(selectedItem.hotel.nearestTollGate)}
+                  </span>
+                </p>
               </div>
             </div>
-          );
-        })()
-      )}
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onOpenDetail && (
+                <button
+                  type="button"
+                  onClick={() => onOpenDetail(selectedItem.hotel.code)}
+                  className="min-h-10 flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--brand)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-hover)] sm:flex-initial"
+                >
+                  <Route className="h-3.5 w-3.5" aria-hidden="true" />
+                  Detail &amp; Rute
+                </button>
+              )}
+              <a
+                href={getGoogleMapsDirectionsUrl(selectedItem.hotel)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-10 inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-border)] hover:bg-[var(--brand-soft)]/60 hover:text-[var(--brand-ink)]"
+              >
+                Google Maps
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }

@@ -15,14 +15,19 @@ import type {
   BootstrapPayload,
   CriterionWeight,
   EvaluationPeriod,
+  FacilityKey,
+  GuestOccupancyProfile,
   HotelRecord,
   MooraMode,
+  TollGateName,
   TravelerEvaluationResult,
   TravelerFilters,
 } from '@shared/types.ts';
+import { FACILITY_CATALOG } from '@shared/rubric.ts';
+import { parseCustomWeightsParam } from '@shared/validation.ts';
 import { fetchAdminMe, fetchBootstrap } from '../lib/api.ts';
 
-export type AppRoute = '/' | '/audit' | '/admin';
+export type AppRoute = '/' | '/moora' | '/audit' | '/admin';
 
 export interface TravelerSessionState {
   rawPriorities: [number, number, number, number, number];
@@ -32,7 +37,7 @@ export interface TravelerSessionState {
   selectedHotelCode: string | null;
 }
 
-const DEFAULT_FILTERS: TravelerFilters = {
+export const DEFAULT_TRAVELER_FILTERS: TravelerFilters = {
   maxRateIdr: null,
   requiredFacilities: [],
   tollGate: 'ALL',
@@ -43,6 +48,9 @@ const DEFAULT_FILTERS: TravelerFilters = {
 };
 
 function parseRoute(pathname: string): AppRoute {
+  if (pathname === '/moora' || pathname.startsWith('/moora/')) {
+    return '/moora';
+  }
   if (pathname === '/audit' || pathname.startsWith('/audit/')) {
     return '/audit';
   }
@@ -63,9 +71,76 @@ function weightsToTuple(weights: readonly CriterionWeight[]): [number, number, n
   ];
 }
 
+function readInitialQueryState(): {
+  weights: [number, number, number, number, number] | null;
+  presetId: string | null;
+  filters: TravelerFilters;
+  periodKey: string | null;
+  hotelCode: string | null;
+} {
+  if (typeof window === 'undefined') {
+    return {
+      weights: null,
+      presetId: null,
+      filters: DEFAULT_TRAVELER_FILTERS,
+      periodKey: null,
+      hotelCode: null,
+    };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const weights = parseCustomWeightsParam(params.get('weights') ?? undefined);
+  const periodRaw = params.get('period')?.trim() ?? '';
+  const periodKey = /^\d{4}-(0[1-9]|1[0-2])$/.test(periodRaw) ? periodRaw : null;
+  const hotelRaw = params.get('hotel')?.trim() ?? '';
+  const hotelCode = /^A\d+$/i.test(hotelRaw) ? hotelRaw.toUpperCase() : null;
+
+  const presetRaw = params.get('preset')?.trim() ?? '';
+  const presetId = TRAVELER_PRESETS.some((p) => p.id === presetRaw) ? presetRaw : null;
+
+  const rateRaw = Number(params.get('rate'));
+  const maxRateIdr = Number.isFinite(rateRaw) && rateRaw > 0 ? rateRaw : null;
+
+  const gateRaw = params.get('gate')?.trim() ?? '';
+  const tollGate: TollGateName | 'ALL' =
+    gateRaw === 'GT Karawang Barat' || gateRaw === 'GT Karawang Timur' ? gateRaw : 'ALL';
+
+  const starsRaw = Number(params.get('stars'));
+  const minStars = starsRaw === 3 || starsRaw === 4 ? starsRaw : 0;
+
+  const guestRaw = params.get('guest')?.trim() ?? '';
+  const guestProfile: GuestOccupancyProfile =
+    guestRaw === 'family_kids' || guestRaw === 'group_4' ? guestRaw : 'couple_2';
+
+  const validFacilityKeys = new Set<string>(FACILITY_CATALOG.map((f) => f.key));
+  const facParam = params.get('fac')?.trim() ?? '';
+  const requiredFacilities = facParam
+    ? (facParam
+        .split(',')
+        .map((k) => k.trim())
+        .filter((k) => validFacilityKeys.has(k)) as FacilityKey[])
+    : [];
+
+  return {
+    weights,
+    presetId,
+    filters: {
+      maxRateIdr,
+      requiredFacilities,
+      tollGate,
+      minStars,
+      guestProfile,
+      requireSingleUnit: params.get('single') === '1',
+      kidFriendlyOnly: params.get('kids') === '1',
+    },
+    periodKey,
+    hotelCode,
+  };
+}
+
 interface AppStateContextValue {
   route: AppRoute;
-  navigate: (nextRoute: AppRoute) => void;
+  navigate: (nextRoute: AppRoute, search?: string) => void;
+  openTechnicalAudit: (hotelCode?: string) => void;
   bootstrap: BootstrapPayload | null;
   loading: boolean;
   error: string | null;
@@ -94,6 +169,8 @@ interface AppStateContextValue {
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
+  const initialQuery = useMemo(() => readInitialQueryState(), []);
+
   const [route, setRoute] = useState<AppRoute>(() =>
     typeof window !== 'undefined' ? parseRoute(window.location.pathname) : '/',
   );
@@ -105,21 +182,40 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     showDemoHint: false,
   });
 
-  const [selectedPeriodKey, setSelectedPeriodKey] = useState<string>('2026-11');
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState<string>(
+    initialQuery.periodKey ?? '2026-11',
+  );
 
-  const [traveler, setTraveler] = useState<TravelerSessionState>({
-    rawPriorities: [25, 20, 15, 25, 15],
-    activePresetId: 'standar-aktif',
-    filters: DEFAULT_FILTERS,
-    requestedMode: 'global_mask',
-    selectedHotelCode: null,
+  const [traveler, setTraveler] = useState<TravelerSessionState>(() => {
+    const presetMeta = initialQuery.presetId
+      ? TRAVELER_PRESETS.find((p) => p.id === initialQuery.presetId)
+      : undefined;
+    return {
+      rawPriorities:
+        initialQuery.weights ??
+        (presetMeta ? [...presetMeta.weights] : [25, 20, 15, 25, 15]),
+      activePresetId: initialQuery.weights
+        ? 'kustom'
+        : (presetMeta?.id ?? 'standar-aktif'),
+      filters: initialQuery.filters,
+      requestedMode: 'global_mask',
+      selectedHotelCode: initialQuery.hotelCode,
+    };
   });
 
-  const initializedWeightsRef = useRef(false);
+  const initializedWeightsRef = useRef(
+    Boolean(initialQuery.weights || initialQuery.presetId),
+  );
 
-  const navigate = useCallback((nextRoute: AppRoute) => {
-    if (typeof window !== 'undefined' && window.location.pathname !== nextRoute) {
-      window.history.pushState({}, '', nextRoute);
+  const navigate = useCallback((nextRoute: AppRoute, search = '') => {
+    if (typeof window !== 'undefined') {
+      const normalizedSearch =
+        search && !search.startsWith('?') ? `?${search}` : search;
+      const targetUrl = `${nextRoute}${normalizedSearch}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (currentUrl !== targetUrl) {
+        window.history.pushState({}, '', targetUrl);
+      }
     }
     setRoute(nextRoute);
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -256,11 +352,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetTravelerSession = useCallback(() => {
-    const activeTuple = bootstrap ? weightsToTuple(bootstrap.activeWeights) : ([25, 20, 15, 25, 15] as [number, number, number, number, number]);
+    const activeTuple = bootstrap
+      ? weightsToTuple(bootstrap.activeWeights)
+      : ([25, 20, 15, 25, 15] as [number, number, number, number, number]);
     setTraveler({
       rawPriorities: activeTuple,
       activePresetId: 'standar-aktif',
-      filters: DEFAULT_FILTERS,
+      filters: DEFAULT_TRAVELER_FILTERS,
       requestedMode: 'global_mask',
       selectedHotelCode: null,
     });
@@ -314,10 +412,31 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
   }, [travelerEvaluation, traveler.selectedHotelCode]);
 
+  const openTechnicalAudit = useCallback(
+    (hotelCode?: string) => {
+      const qs = new URLSearchParams();
+      if (traveler.activePresetId !== 'standar-aktif' && travelerEvaluation) {
+        qs.set('source', 'custom');
+        qs.set('weights', travelerEvaluation.integerPcts.join(','));
+      } else {
+        qs.set('source', 'active');
+      }
+      if (selectedPeriod?.periodKey) {
+        qs.set('period', selectedPeriod.periodKey);
+      }
+      if (hotelCode) {
+        qs.set('hotel', hotelCode);
+      }
+      navigate('/moora', qs.toString());
+    },
+    [navigate, selectedPeriod?.periodKey, traveler.activePresetId, travelerEvaluation],
+  );
+
   const value = useMemo<AppStateContextValue>(
     () => ({
       route,
       navigate,
+      openTechnicalAudit,
       bootstrap,
       loading,
       error,
@@ -342,6 +461,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [
       route,
       navigate,
+      openTechnicalAudit,
       bootstrap,
       loading,
       error,

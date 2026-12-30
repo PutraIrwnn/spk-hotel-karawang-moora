@@ -180,24 +180,24 @@ export const KARAWANG_VALIDATION_BOUNDS = {
 } as const;
 
 export const KARAWANG_CORRIDOR_VIEWPORT = {
-  minLat: -6.37,
-  maxLat: -6.295,
-  minLng: 107.26,
-  maxLng: 107.42,
+  minLat: -6.385,
+  maxLat: -6.29,
+  minLng: 107.255,
+  maxLng: 107.35,
 } as const;
 
 export const TOLL_GATES: Readonly<Record<TollGateName, { name: TollGateName; kmLabel: string; latitude: number; longitude: number }>> = {
   'GT Karawang Barat': {
     name: 'GT Karawang Barat',
     kmLabel: 'KM 47',
-    latitude: -6.349,
-    longitude: 107.2775,
+    latitude: -6.3459,
+    longitude: 107.2695,
   },
   'GT Karawang Timur': {
     name: 'GT Karawang Timur',
     kmLabel: 'KM 54',
-    latitude: -6.3575,
-    longitude: 107.3675,
+    latitude: -6.3529,
+    longitude: 107.3362,
   },
 };
 

@@ -3,16 +3,20 @@ import hotelBoutiqueImg from '../assets/visuals/hotel-boutique.svg';
 import hotelBusinessImg from '../assets/visuals/hotel-business.jpg';
 import hotelCityImg from '../assets/visuals/hotel-city.jpg';
 import hotelResortImg from '../assets/visuals/hotel-resort.svg';
-import a1ResindaImg from '../assets/visuals/hotels/a1-resinda.jpg';
+import a1ResindaImg from '../assets/visuals/hotels/a1-resinda.webp';
+import a1ResindaPoolImg from '../assets/visuals/hotels/a1-resinda-pool.jpg';
 import a2MercureImg from '../assets/visuals/hotels/a2-mercure.jpg';
 import a3NovotelImg from '../assets/visuals/hotels/a3-novotel.jpg';
 import a4BritsImg from '../assets/visuals/hotels/a4-brits.jpg';
+import a4BritsBallroomImg from '../assets/visuals/hotels/a4-brits-ballroom.jpg';
 import a5SwissBelhotelImg from '../assets/visuals/hotels/a5-swiss-belhotel.jpg';
+import a5SwissRoomImg from '../assets/visuals/hotels/a5-swiss-room.jpg';
 import a6FavehotelImg from '../assets/visuals/hotels/a6-favehotel.jpg';
 import a7AkshayaImg from '../assets/visuals/hotels/a7-akshaya.jpg';
 import a8DelonixImg from '../assets/visuals/hotels/a8-delonix.jpg';
 import a9BatiqaImg from '../assets/visuals/hotels/a9-batiqa.jpg';
 import a10FrontOneBoutiqueImg from '../assets/visuals/hotels/a10-frontone-boutique.jpg';
+import a10FrontOneCardImg from '../assets/visuals/hotels/a10-frontone-card.jpg';
 import type { HotelRecord } from '@shared/types.ts';
 
 export type HotelTypologyKey = 'resort' | 'business' | 'city' | 'boutique' | 'real';
@@ -99,4 +103,71 @@ export function getHotelVisualProfile(
     label: 'Ilustrasi Tipologi: Boutique & Ekonomis',
     alt: `Ilustrasi tipologi hotel boutique untuk ${hotel.name}`,
   };
+}
+
+export interface HotelGallerySlide {
+  src: string;
+  caption: string;
+  alt: string;
+}
+
+const EXTRA_VERIFIED_PHOTOS: Readonly<Record<string, { matchKeyword: string; slides: readonly HotelGallerySlide[] }>> = {
+  A1: {
+    matchKeyword: 'resinda',
+    slides: [
+      {
+        src: a1ResindaPoolImg,
+        caption: 'Kolam Lagoon & Taman',
+        alt: 'Area kolam renang lagoon Resinda Hotel Karawang',
+      },
+    ],
+  },
+  A4: {
+    matchKeyword: 'brits',
+    slides: [
+      {
+        src: a4BritsBallroomImg,
+        caption: 'Ballroom & Ruang Pertemuan',
+        alt: 'Ruang ballroom dan pertemuan Brits Hotel Karawang',
+      },
+    ],
+  },
+  A5: {
+    matchKeyword: 'swiss',
+    slides: [
+      {
+        src: a5SwissRoomImg,
+        caption: 'Kamar Superior Queen',
+        alt: 'Interior kamar Superior Queen Swiss-Belhotel Karawang',
+      },
+    ],
+  },
+  A10: {
+    matchKeyword: 'boutique',
+    slides: [
+      {
+        src: a10FrontOneCardImg,
+        caption: 'Akses Kartu Kunci & Layanan',
+        alt: 'Kartu kunci kamar resmi Front One Boutique Hotel Karawang',
+      },
+    ],
+  },
+};
+
+export function getHotelGallery(
+  hotel: Pick<HotelRecord, 'code' | 'name' | 'area' | 'starClass' | 'roomRateIdr' | 'tollDistanceKm' | 'facilities'>,
+): HotelGallerySlide[] {
+  const primary = getHotelVisualProfile(hotel);
+  const slides: HotelGallerySlide[] = [
+    {
+      src: primary.src,
+      caption: primary.key === 'real' ? 'Foto Properti Asli' : 'Ilustrasi Tipologi',
+      alt: primary.alt,
+    },
+  ];
+  const extra = EXTRA_VERIFIED_PHOTOS[hotel.code];
+  if (extra && hotel.name.toLowerCase().includes(extra.matchKeyword)) {
+    slides.push(...extra.slides);
+  }
+  return slides;
 }

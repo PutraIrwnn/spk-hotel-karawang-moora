@@ -41,18 +41,18 @@ export function DivergingYiChart({
 
   return (
     <section className="ledger-section print-avoid-break overflow-hidden">
-      <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/60 px-4 py-3">
+      <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-4 py-3">
         <div className={`flex flex-wrap items-center justify-between gap-2 ${compact ? 'flex-col items-start' : ''}`}>
-          <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">
+          <h3 className="text-sm font-bold text-[var(--ink-primary)] sm:text-base">
             {title}
           </h3>
           <div className="flex items-center gap-4 text-xs text-[var(--ink-secondary)]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--brand-pine)]" />
+              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--brand)]" />
               Positif (Y<sub>i</sub> &ge; 0)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--cost-terracotta)]" />
+              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--cost)]" />
               Negatif (Y<sub>i</sub> &lt; 0)
             </span>
           </div>
@@ -72,20 +72,20 @@ export function DivergingYiChart({
             textAnchor="middle"
             fontSize="10"
             fontWeight="700"
-            fill="#52473E"
+            fill="#475569"
             style={{ fontVariantNumeric: 'tabular-nums' }}
           >
             0,0000
           </text>
-          <line x1={plotLeft} y1="26" x2={plotLeft + plotWidth} y2="26" stroke="#D5CBBA" strokeWidth="1" />
-          <line x1={zeroX} y1="24" x2={zeroX} y2={svgHeight - bottomPad + 6} stroke="#52473E" strokeWidth="1.5" />
+          <line x1={plotLeft} y1="26" x2={plotLeft + plotWidth} y2="26" stroke="#CBD5E1" strokeWidth="1" />
+          <line x1={zeroX} y1="24" x2={zeroX} y2={svgHeight - bottomPad + 6} stroke="#475569" strokeWidth="1.5" />
 
           <line
             x1={plotLeft}
             y1="26"
             x2={plotLeft}
             y2={svgHeight - bottomPad + 6}
-            stroke="#E2D9C8"
+            stroke="#E2E8F0"
             strokeWidth="1"
             strokeDasharray="3 3"
           />
@@ -94,7 +94,7 @@ export function DivergingYiChart({
             y1="26"
             x2={plotLeft + plotWidth}
             y2={svgHeight - bottomPad + 6}
-            stroke="#E2D9C8"
+            stroke="#E2E8F0"
             strokeWidth="1"
             strokeDasharray="3 3"
           />
@@ -142,14 +142,14 @@ export function DivergingYiChart({
                   width={svgWidth - 8}
                   height={rowHeight - 4}
                   rx="6"
-                  fill={isSelected ? '#E4F1EB' : idx % 2 === 1 ? '#F8F4EC' : 'transparent'}
+                  fill={isSelected ? '#E0F2FE' : idx % 2 === 1 ? '#F8FAFC' : 'transparent'}
                 />
                 <text
                   x="10"
                   y={barCenterY + 4}
                   fontSize="11"
                   fontWeight="700"
-                  fill={item.rank <= 3 ? '#184D39' : '#52473E'}
+                  fill={item.rank <= 3 ? '#0369A1' : '#475569'}
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   #{item.rank}
@@ -159,7 +159,7 @@ export function DivergingYiChart({
                   y={barCenterY + 4}
                   fontSize="11"
                   fontWeight="700"
-                  fill="#1F1A16"
+                  fill="#0F172A"
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   {item.hotel.code}
@@ -169,7 +169,7 @@ export function DivergingYiChart({
                   y={barCenterY + 4}
                   fontSize={compact ? '11' : '11.5'}
                   fontWeight={isSelected ? '700' : '500'}
-                  fill="#1F1A16"
+                  fill="#0F172A"
                 >
                   {label}
                 </text>
@@ -180,8 +180,10 @@ export function DivergingYiChart({
                   width={barW}
                   height={rowHeight - 16}
                   rx="3"
-                  fill={isNegative ? '#8C2D14' : '#184D39'}
+                  fill={isNegative ? '#BE123C' : '#0369A1'}
                   opacity={isSelected ? 1 : 0.9}
+                  className={isNegative ? 'chart-bar-grow-left' : 'chart-bar-grow'}
+                  style={{ animationDelay: `${idx * 45}ms` }}
                 />
 
                 <text
@@ -190,7 +192,7 @@ export function DivergingYiChart({
                   textAnchor="end"
                   fontSize="11"
                   fontWeight="700"
-                  fill={isNegative ? '#8C2D14' : '#184D39'}
+                  fill={isNegative ? '#BE123C' : '#0369A1'}
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   {item.yi > 0 ? '+' : ''}

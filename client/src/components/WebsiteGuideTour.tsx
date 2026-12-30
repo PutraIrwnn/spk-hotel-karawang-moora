@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, Compass, X } from 'lucide-react';
 
 export interface GuideTourStep {
@@ -12,67 +13,49 @@ export interface GuideTourStep {
 
 export const WEBSITE_GUIDE_STEPS: readonly GuideTourStep[] = [
   {
-    id: 'period',
-    targetId: 'period-strip',
-    badge: 'Fitur 1 · Data Multi-Periode',
-    title: 'Pemilih Periode Evaluasi Bulanan',
-    description:
-      'Gunakan tombol bulan di strip ini (misalnya 2026-11, 2026-12, dan 2027-01) untuk membandingkan kondisi tarif kamar, rating ulasan, serta perubahan peringkat hotel antar bulan.',
-    tip: 'Setiap ganti bulan, seluruh skor MOORA dan podium otomatis dihitung ulang.',
-  },
-  {
-    id: 'winner',
-    targetId: 'winner-monolith',
-    badge: 'Fitur 2 · Podium Utama',
-    title: 'Kartu Pemenang Peringkat #01',
-    description:
-      'Menampilkan hotel terbaik pilihan sistem beserta skor akhir Yi, nilai Benefit (+), nilai Cost (-), dan indeks fasilitas C4. Klik "Detail & Rute" untuk melihat foto hotel dan peta jalur ke Gerbang Tol.',
-    tip: 'Semakin tinggi nilai Yi, semakin optimal keseimbangan antara manfaat dan biaya hotel tersebut.',
-  },
-  {
     id: 'weights',
     targetId: 'priority-weights',
-    badge: 'Fitur 3 · Preferensi Bobot',
-    title: 'Preset Profil & Slider Prioritas C1–C5',
+    badge: 'Fitur 1 · Gaya Perjalanan',
+    title: 'Pilih Gaya Perjalanan Anda',
     description:
-      'Pilih salah satu preset cepat (Hemat Biaya, Bisnis, Kenyamanan) atau geser 5 slider kriteria secara bebas sesuai prioritas Anda. Total bobot otomatis dinormalisasi menjadi tepat 100%.',
-    tip: 'Kriteria C1 & C2 bersifat Cost (lebih kecil lebih baik), sedangkan C3–C5 bersifat Benefit (lebih besar lebih baik).',
+      'Klik salah satu tombol (Seimbang, Hemat Biaya, Bisnis & Tol, atau Keluarga & Nyaman) untuk langsung mengurutkan ulang rekomendasi sesuai prioritas menginap.',
+    tip: 'Urutan hotel di bawah dan pin di peta otomatis berubah mengikuti pilihan Anda.',
   },
   {
     id: 'filters',
     targetId: 'strict-filters',
-    badge: 'Fitur 4 · Kapasitas, Filter & Mode MOORA',
-    title: 'Kapasitas Tamu, Filter Ketat & Normalisasi',
+    badge: 'Fitur 2 · Pencarian Cepat',
+    title: 'Saring Tamu, Tarif, Pintu Tol & Fasilitas',
     description:
-      'Pilih kapasitas kamar (Ber-2, Bawa Anak, atau Isi 4 Orang) agar perhitungan tarif menyesuaikan tipe kamar nyata, lalu batasi harga, gerbang tol, bintang, fasilitas wajib, serta mode Global vs Subset.',
-    tip: 'Mode Global Context disarankan agar urutan peringkat tetap stabil bebas dari Rank Reversal.',
-  },
-  {
-    id: 'visuals',
-    targetId: 'visual-stage',
-    badge: 'Fitur 5 · Peta & Grafik Interaktif',
-    title: 'Peta Koridor Tol & Grafik Analitik',
-    description:
-      'Beralih antar tab untuk melihat posisi hotel terhadap GT Karawang Barat (KM 47) & Timur (KM 54), grafik batang skor Yi, serta perbandingan kontribusi Benefit (+) vs Cost (-).',
-    tip: 'Klik pin pada peta atau batang grafik untuk langsung menyorot hotel terkait.',
+      'Pilih kapasitas kamar, batas harga maksimum, dan pintu tol terdekat langsung di sini. Klik tombol "Filter" untuk memilih kelas bintang, fasilitas wajib, atau mengatur prioritas pribadi.',
+    tip: 'Semua filter aktif bisa dihapus satu per satu lewat chip di bawah kotak pencarian.',
   },
   {
     id: 'ranking',
     targetId: 'rank-and-fluctuation',
-    badge: 'Fitur 6 · Peringkat & Tren Bulanan',
-    title: 'Daftar Peringkat Lengkap & Fluktuasi Antar-Bulan',
+    badge: 'Fitur 3 · Daftar Rekomendasi',
+    title: 'Bandingkan Kartu Hotel & Kecocokan',
     description:
-      'Lihat peringkat #01 hingga #10 lengkap dengan rincian hitungannya (klik salah satu baris untuk membuka rincian skor & modal detail). Di bawahnya tersedia grafik pergerakan peringkat antar bulan.',
-    tip: 'Anda dapat beralih antara mode Peringkat (#1–#10) dan mode Skor Yi pada grafik fluktuasi.',
+      'Setiap kartu menampilkan rating, jarak dan estimasi waktu ke pintu tol, alasan keunggulan, persentase kecocokan, dan harga per malam. Klik "Lihat Detail" untuk melihat foto, rute, dan fasilitas lengkap.',
+    tip: 'Klik kartu mana saja untuk langsung menyorot posisinya pada peta di sebelah kanan.',
+  },
+  {
+    id: 'visuals',
+    targetId: 'visual-stage',
+    badge: 'Fitur 4 · Peta Interaktif',
+    title: 'Peta Koridor Tol Jakarta–Cikampek',
+    description:
+      'Lihat posisi seluruh hotel relatif terhadap GT Karawang Barat (KM 47) dan GT Karawang Timur (KM 54). Dari kartu di bawah peta Anda bisa langsung membuka rute Google Maps.',
+    tip: 'Klik pin bernomor pada peta untuk berganti hotel terpilih.',
   },
   {
     id: 'nav',
     targetId: 'main-nav',
-    badge: 'Fitur 7 · Navigasi Halaman',
-    title: 'Halaman Audit Matematis & Panel Admin',
+    badge: 'Fitur 5 · Navigasi',
+    title: 'Analisis MOORA & Panel Admin',
     description:
-      'Menu "02 Audit MOORA" menampilkan pembuktian lengkap Matriks Keputusan (X), Normalisasi (R), Terbobot (V), hingga unduh CSV. Menu "03 Admin" dipakai pengelola untuk memperbarui data hotel & bobot.',
-    tip: 'Kapan saja Anda butuh mengulang tanya-jawab atau panduan ini, klik tombol "Asisten Pilih Hotel" atau "Panduan Web".',
+      'Buka "Analisis MOORA" untuk melihat perhitungan lengkap (Matriks X, R, V, skor Yi, tren bulanan, dan ekspor CSV/A4). Menu "Admin" digunakan untuk memperbarui katalog hotel dan bobot default.',
+    tip: 'Perlu dibantu memilih ulang? Klik tombol "Bantu pilihkan" kapan saja.',
   },
 ] as const;
 
@@ -207,13 +190,10 @@ export function WebsiteGuideTour({ open, onClose }: WebsiteGuideTourProps) {
       ? { top: 12, left: 12, right: 12 }
       : { bottom: 12, left: 12, right: 12 };
   } else if (rect) {
-    const cardWidth = Math.min(430, viewport.w - 32);
+    const cardWidth = Math.min(420, viewport.w - 32);
     const spaceBelow = viewport.h - rect.bottom;
     const spaceAbove = rect.top;
-    const clampedLeft = Math.max(
-      16,
-      Math.min(viewport.w - cardWidth - 16, rect.left),
-    );
+    const clampedLeft = Math.max(16, Math.min(viewport.w - cardWidth - 16, rect.left));
 
     if (spaceBelow >= 235) {
       cardStyle = {
@@ -228,90 +208,70 @@ export function WebsiteGuideTour({ open, onClose }: WebsiteGuideTourProps) {
         width: cardWidth,
       };
     } else {
-      cardStyle = {
-        bottom: 20,
-        right: 20,
-        width: cardWidth,
-      };
+      cardStyle = { bottom: 20, right: 20, width: cardWidth };
     }
   } else {
     cardStyle = {
       top: '50%',
       left: '50%',
       transform: 'translate(-50%, -50%)',
-      width: Math.min(430, viewport.w - 32),
+      width: Math.min(420, viewport.w - 32),
     };
   }
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 pointer-events-none">
-      {/* 4 Light-Blurred Backdrop Panes around the highlighted element (NO dark backdrop) */}
       {rect ? (
         <>
           <div
             aria-hidden="true"
-            className="fixed left-0 right-0 top-0 bg-[#F8F4EC]/55 backdrop-blur-[5px] pointer-events-auto transition-all duration-150"
+            className="fixed left-0 right-0 top-0 bg-[#0f172a]/35 backdrop-blur-[3px] pointer-events-auto"
             style={{ height: rect.top }}
           />
           <div
             aria-hidden="true"
-            className="fixed bottom-0 left-0 right-0 bg-[#F8F4EC]/55 backdrop-blur-[5px] pointer-events-auto transition-all duration-150"
+            className="fixed bottom-0 left-0 right-0 bg-[#0f172a]/35 backdrop-blur-[3px] pointer-events-auto"
             style={{ top: rect.bottom }}
           />
           <div
             aria-hidden="true"
-            className="fixed left-0 bg-[#F8F4EC]/55 backdrop-blur-[5px] pointer-events-auto transition-all duration-150"
-            style={{
-              top: rect.top,
-              height: rect.height,
-              width: rect.left,
-            }}
+            className="fixed left-0 bg-[#0f172a]/35 backdrop-blur-[3px] pointer-events-auto"
+            style={{ top: rect.top, height: rect.height, width: rect.left }}
           />
           <div
             aria-hidden="true"
-            className="fixed right-0 bg-[#F8F4EC]/55 backdrop-blur-[5px] pointer-events-auto transition-all duration-150"
-            style={{
-              top: rect.top,
-              height: rect.height,
-              left: rect.right,
-            }}
+            className="fixed right-0 bg-[#0f172a]/35 backdrop-blur-[3px] pointer-events-auto"
+            style={{ top: rect.top, height: rect.height, left: rect.right }}
           />
-          {/* Highlight Frame around active target */}
           <div
             aria-hidden="true"
-            className="fixed rounded-md border-2 border-[var(--brand-pine)] shadow-[0_0_0_4px_rgba(232,184,75,0.5)] pointer-events-none transition-all duration-150"
-            style={{
-              top: rect.top,
-              left: rect.left,
-              width: rect.width,
-              height: rect.height,
-            }}
+            className="fixed rounded-xl border-2 border-[var(--brand-bright)] shadow-[0_0_0_4px_rgba(14,165,233,0.3)] pointer-events-none"
+            style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
           />
         </>
       ) : (
         <div
           aria-hidden="true"
-          className="fixed inset-0 bg-[#F8F4EC]/55 backdrop-blur-[5px] pointer-events-auto"
+          className="fixed inset-0 bg-[#0f172a]/35 backdrop-blur-[3px] pointer-events-auto"
         />
       )}
 
-      {/* Tutorial Callout Card */}
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="guide-tour-title"
         style={cardStyle}
-        className="fixed z-10 pointer-events-auto max-h-[52vh] overflow-y-auto rounded-lg border-2 border-[var(--ink-primary)] bg-[var(--surface-paper)] p-4 shadow-[0_18px_45px_rgba(31,26,22,0.18)] sm:max-h-none sm:p-5 editorial-scroll"
+        className="fixed z-10 pointer-events-auto max-h-[52vh] overflow-y-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-5 shadow-[var(--shadow-floating)] sm:max-h-none editorial-scroll"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--brand-pine)]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--brand)]">
               <Compass className="h-3.5 w-3.5" aria-hidden="true" />
               {currentStep.badge} · {stepIdx + 1}/{WEBSITE_GUIDE_STEPS.length}
             </span>
             <h3
               id="guide-tour-title"
-              className="mt-1 font-display text-lg font-bold leading-snug text-[var(--ink-primary)]"
+              className="mt-1 text-base font-bold leading-snug text-[var(--ink-primary)]"
             >
               {currentStep.title}
             </h3>
@@ -319,8 +279,8 @@ export function WebsiteGuideTour({ open, onClose }: WebsiteGuideTourProps) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup panduan website"
-            className="min-h-11 min-w-11 inline-flex shrink-0 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
+            aria-label="Tutup panduan"
+            className="min-h-9 min-w-9 inline-flex shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -330,8 +290,8 @@ export function WebsiteGuideTour({ open, onClose }: WebsiteGuideTourProps) {
           {currentStep.description}
         </p>
 
-        <div className="mt-3 rounded border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-3 py-2 text-[11px] leading-relaxed text-[var(--ink-secondary)]">
-          <strong className="text-[var(--ink-primary)]">Tips:</strong> {currentStep.tip}
+        <div className="mt-3 rounded-lg bg-[var(--brand-soft)]/60 px-3 py-2 text-[11px] leading-relaxed text-[var(--brand-deep)]">
+          <strong>Tips:</strong> {currentStep.tip}
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
@@ -340,7 +300,7 @@ export function WebsiteGuideTour({ open, onClose }: WebsiteGuideTourProps) {
               <button
                 type="button"
                 onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-                className="min-h-11 inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--surface-canvas)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
+                className="min-h-10 inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 Kembali
@@ -349,7 +309,7 @@ export function WebsiteGuideTour({ open, onClose }: WebsiteGuideTourProps) {
             <button
               type="button"
               onClick={onClose}
-              className="min-h-11 rounded-md border border-[var(--border-hairline)] bg-transparent px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink-primary)]"
+              className="min-h-10 rounded-lg px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
             >
               Lewati
             </button>
@@ -365,13 +325,14 @@ export function WebsiteGuideTour({ open, onClose }: WebsiteGuideTourProps) {
                 setStepIdx((i) => Math.min(WEBSITE_GUIDE_STEPS.length - 1, i + 1));
               }
             }}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-md bg-[var(--brand-pine)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--brand-pine-hover)]"
+            className="min-h-10 inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] px-4 py-2 text-xs font-semibold text-white hover:bg-[var(--brand-hover)]"
           >
-            <Check className="h-3.5 w-3.5 text-[#F7ECCF]" aria-hidden="true" />
-            {isLastStep ? 'Oke, Mengerti' : 'Oke, Lanjut'}
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {isLastStep ? 'Selesai' : 'Lanjut'}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

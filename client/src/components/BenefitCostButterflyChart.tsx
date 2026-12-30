@@ -41,14 +41,14 @@ export function BenefitCostButterflyChart({
 
   return (
     <section className="ledger-section print-avoid-break overflow-hidden">
-      <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-muted)]/60 px-4 py-3">
+      <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-4 py-3">
         <div
           className={`flex flex-wrap items-center justify-between gap-2 ${
             compact ? 'flex-col items-start' : ''
           }`}
         >
           <div>
-            <h3 className="font-display text-base font-semibold text-[var(--ink-primary)]">
+            <h3 className="text-sm font-bold text-[var(--ink-primary)] sm:text-base">
               {title}
             </h3>
             <p className="text-[11px] text-[var(--ink-secondary)]">
@@ -57,15 +57,15 @@ export function BenefitCostButterflyChart({
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--ink-secondary)]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--cost-terracotta)]" />
+              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--cost)]" />
               Cost (&minus;)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--brand-pine)]" />
+              <span className="inline-block h-2.5 w-3 rounded-xs bg-[var(--brand)]" />
               Benefit (+)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5 rotate-45 border border-[#1F1A16] bg-[#E8B84B]" />
+              <span className="inline-block h-2.5 w-2.5 rotate-45 border border-[#0F172A] bg-[#F59E0B]" />
               Titik Bersih Y<sub>i</sub>
             </span>
           </div>
@@ -79,14 +79,13 @@ export function BenefitCostButterflyChart({
           role="img"
           aria-label="Grafik kupu-kupu perbandingan komponen Benefit dan Cost MOORA"
         >
-          {/* Axis labels */}
           <text
             x={plotLeft + halfWidth * 0.5}
             y="18"
             textAnchor="middle"
             fontSize="9.5"
             fontWeight="700"
-            fill="#8C2D14"
+            fill="#BE123C"
           >
             &larr; Cost (&minus;)
           </text>
@@ -96,7 +95,7 @@ export function BenefitCostButterflyChart({
             textAnchor="middle"
             fontSize="9.5"
             fontWeight="700"
-            fill="#52473E"
+            fill="#475569"
             style={{ fontVariantNumeric: 'tabular-nums' }}
           >
             0
@@ -107,7 +106,7 @@ export function BenefitCostButterflyChart({
             textAnchor="middle"
             fontSize="9.5"
             fontWeight="700"
-            fill="#184D39"
+            fill="#0369A1"
           >
             Benefit (+) &rarr;
           </text>
@@ -117,45 +116,15 @@ export function BenefitCostButterflyChart({
             textAnchor="end"
             fontSize="9.5"
             fontWeight="700"
-            fill="#52473E"
+            fill="#475569"
           >
             Cost / Benefit
           </text>
 
-          <line
-            x1={plotLeft}
-            y1="26"
-            x2={plotLeft + plotWidth}
-            y2="26"
-            stroke="#D5CBBA"
-            strokeWidth="1"
-          />
-          <line
-            x1={centerX}
-            y1="24"
-            x2={centerX}
-            y2={svgHeight - bottomPad + 6}
-            stroke="#52473E"
-            strokeWidth="1.5"
-          />
-          <line
-            x1={plotLeft}
-            y1="26"
-            x2={plotLeft}
-            y2={svgHeight - bottomPad + 6}
-            stroke="#E2D9C8"
-            strokeWidth="1"
-            strokeDasharray="3 3"
-          />
-          <line
-            x1={plotLeft + plotWidth}
-            y1="26"
-            x2={plotLeft + plotWidth}
-            y2={svgHeight - bottomPad + 6}
-            stroke="#E2D9C8"
-            strokeWidth="1"
-            strokeDasharray="3 3"
-          />
+          <line x1={plotLeft} y1="26" x2={plotLeft + plotWidth} y2="26" stroke="#CBD5E1" strokeWidth="1" />
+          <line x1={centerX} y1="24" x2={centerX} y2={svgHeight - bottomPad + 6} stroke="#475569" strokeWidth="1.5" />
+          <line x1={plotLeft} y1="26" x2={plotLeft} y2={svgHeight - bottomPad + 6} stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
+          <line x1={plotLeft + plotWidth} y1="26" x2={plotLeft + plotWidth} y2={svgHeight - bottomPad + 6} stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
 
           {results.map((item, idx) => {
             const y = topPad + idx * rowHeight;
@@ -211,14 +180,14 @@ export function BenefitCostButterflyChart({
                   width={svgWidth - 8}
                   height={rowHeight - 4}
                   rx="6"
-                  fill={isSelected ? '#E4F1EB' : idx % 2 === 1 ? '#F8F4EC' : 'transparent'}
+                  fill={isSelected ? '#E0F2FE' : idx % 2 === 1 ? '#F8FAFC' : 'transparent'}
                 />
                 <text
                   x="10"
                   y={cy + 4}
                   fontSize="11"
                   fontWeight="700"
-                  fill={item.rank <= 3 ? '#184D39' : '#52473E'}
+                  fill={item.rank <= 3 ? '#0369A1' : '#475569'}
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   #{item.rank}
@@ -228,42 +197,41 @@ export function BenefitCostButterflyChart({
                   y={cy + 4}
                   fontSize="11"
                   fontWeight={isSelected ? '700' : '500'}
-                  fill="#1F1A16"
+                  fill="#0F172A"
                 >
                   {item.hotel.code} · {label}
                 </text>
 
-                {/* Cost bar extending left from 0 */}
                 <rect
                   x={centerX - costW}
                   y={cy - 7}
                   width={costW}
                   height="14"
                   rx="2.5"
-                  fill="#8C2D14"
+                  fill="#BE123C"
                   opacity={isSelected ? 1 : 0.88}
+                  className="chart-bar-grow-left"
+                  style={{ animationDelay: `${idx * 40}ms` }}
                 />
-
-                {/* Benefit bar extending right from 0 */}
                 <rect
                   x={centerX}
                   y={cy - 7}
                   width={benW}
                   height="14"
                   rx="2.5"
-                  fill="#184D39"
+                  fill="#0369A1"
                   opacity={isSelected ? 1 : 0.9}
+                  className="chart-bar-grow"
+                  style={{ animationDelay: `${idx * 40}ms` }}
                 />
 
-                {/* Net Yi marker diamond */}
                 <polygon
                   points={`${yiX},${cy - 5.5} ${yiX + 5.5},${cy} ${yiX},${cy + 5.5} ${yiX - 5.5},${cy}`}
-                  fill="#E8B84B"
-                  stroke="#1F1A16"
+                  fill="#F59E0B"
+                  stroke="#0F172A"
                   strokeWidth="1.2"
                 />
 
-                {/* Numeric summary column */}
                 <text
                   x={svgWidth - 8}
                   y={cy + 3.5}
@@ -272,9 +240,9 @@ export function BenefitCostButterflyChart({
                   fontWeight="600"
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
-                  <tspan fill="#8C2D14">{costStr}</tspan>
-                  <tspan fill="#786B5E"> / </tspan>
-                  <tspan fill="#184D39">{benStr}</tspan>
+                  <tspan fill="#BE123C">{costStr}</tspan>
+                  <tspan fill="#94A3B8"> / </tspan>
+                  <tspan fill="#0369A1">{benStr}</tspan>
                 </text>
               </g>
             );

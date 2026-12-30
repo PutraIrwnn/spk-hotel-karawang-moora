@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
-  Award,
+  BarChart3,
   Check,
+  ChevronDown,
   Compass,
-  Filter,
   MapPin,
-  SlidersHorizontal,
+  Navigation,
   Sparkles,
+  Star,
   Users,
   Wallet,
   X,
@@ -29,8 +31,15 @@ import type {
 } from '@shared/types.ts';
 import { useAppState } from '../context/AppStateContext.tsx';
 import { buildHotelDossier } from '../lib/hotelDossier.ts';
+import {
+  buildPlainLanguageReasons,
+  computeMatchPercent,
+  estimateDriveMinutes,
+  formatGateShort,
+} from '../lib/hotelMatch.ts';
 import { getHotelVisualProfile } from '../lib/hotelVisuals.ts';
 import { PresetVignette } from './PresetVignette.tsx';
+import { RuteInapMark } from './RuteInapMark.tsx';
 
 export type OnboardingModalMode = 'closed' | 'wizard' | 'result';
 
@@ -46,39 +55,29 @@ const TOTAL_WIZARD_STEPS = 5;
 
 const STEP_META = [
   {
-    code: 'Langkah 1 dari 5',
-    title: 'Tujuan Menginap di Karawang',
-    question: 'Halo! Keperluan menginap Anda di Karawang kali ini untuk apa?',
-    helper:
-      'Jawaban Anda otomatis mengatur proporsi bobot kriteria C1 sampai C5 pada perhitungan MOORA.',
+    short: 'Tujuan',
+    question: 'Tujuan menginapmu di Karawang?',
+    helper: 'Kami otomatis menyesuaikan prioritas rekomendasi agar paling pas untuk perjalananmu.',
   },
   {
-    code: 'Langkah 2 dari 5',
-    title: 'Kapasitas Tamu & Tipe Kamar',
-    question: 'Siapa saja yang menginap dan kebutuhan kamarnya bagaimana?',
-    helper:
-      'Untuk keluarga membawa anak kecil atau rombongan 4 orang, tarif C1 otomatis memakai harga kamar keluarga, residence, atau 2 kamar standar.',
+    short: 'Tamu',
+    question: 'Berapa orang yang menginap?',
+    helper: 'Untuk keluarga atau rombongan, harga otomatis menyesuaikan tipe kamar yang cukup.',
   },
   {
-    code: 'Langkah 3 dari 5',
-    title: 'Batas Anggaran per Malam',
-    question: 'Berapa kisaran anggaran menginap per malam yang Anda siapkan?',
-    helper:
-      'Hotel dengan tarif melebihi batas anggaran akan disaring agar rekomendasi tetap sesuai rencana biaya Anda.',
+    short: 'Anggaran',
+    question: 'Berapa batas bujet per malam?',
+    helper: 'Hotel di atas batas ini akan disembunyikan supaya pilihan tetap nyaman di kantong.',
   },
   {
-    code: 'Langkah 4 dari 5',
-    title: 'Akses Gerbang Tol Terdekat',
-    question: 'Apakah Anda mengincar akses dari gerbang tol tertentu?',
-    helper:
-      'Karawang dilayani dua gerbang tol utama pada koridor Tol Jakarta-Cikampek (KM 47 dan KM 54).',
+    short: 'Pintu Tol',
+    question: 'Dekat gerbang tol mana?',
+    helper: 'Pilih pintu tol tujuanmu di Tol Jakarta–Cikampek, atau bebas semua arah.',
   },
   {
-    code: 'Langkah 5 dari 5',
-    title: 'Kelas Bintang & Fasilitas Wajib',
-    question: 'Ada kelas bintang minimal atau fasilitas wajib yang Anda butuhkan?',
-    helper:
-      'Bagian ini bersifat opsional. Anda boleh langsung memproses hasil rekomendasi tanpa memilih fasilitas.',
+    short: 'Fasilitas',
+    question: 'Ada fasilitas wajib atau bintang minimal?',
+    helper: 'Opsional — boleh langsung klik tombol hasil kalau ingin melihat semua opsi terbaik.',
   },
 ] as const;
 
@@ -89,23 +88,23 @@ const PURPOSE_OPTIONS: readonly {
 }[] = [
   {
     presetId: 'bisnis-akses-tol',
-    headline: 'Perjalanan Bisnis / Kawasan Industri',
-    subline: 'Prioritaskan akses cepat ke Gerbang Tol (35%) dan ruang rapat/Wi-Fi (25%).',
+    headline: 'Bisnis / Kawasan Industri',
+    subline: 'Cepat ke pintu tol, nyaman buat kerja & meeting.',
   },
   {
     presetId: 'hemat-biaya',
-    headline: 'Cari Tarif Hemat & Efisien',
-    subline: 'Utamakan tarif kamar terjangkau (45%) dengan akses tol tetap efisien (20%).',
+    headline: 'Hemat & Ramah Kantong',
+    subline: 'Prioritaskan harga terbaik dengan akses tetap strategis.',
   },
   {
     presetId: 'kenyamanan-fasilitas',
-    headline: 'Keluarga / Staycation Nyaman',
-    subline: 'Fokus kelengkapan fasilitas (35%), ulasan tamu (25%), dan kelas bintang (20%).',
+    headline: 'Keluarga / Staycation',
+    subline: 'Utamakan fasilitas lengkap, kolam renang, & rating tinggi.',
   },
   {
     presetId: 'standar-aktif',
-    headline: 'Masih Melihat-lihat (Standar Seimbang)',
-    subline: 'Gunakan komposisi bobot standar sistem (25% / 20% / 15% / 25% / 15%).',
+    headline: 'Seimbang (All-in-One)',
+    subline: 'Gabungan ideal harga, lokasi, rating, dan fasilitas.',
   },
 ];
 
@@ -116,23 +115,23 @@ const BUDGET_OPTIONS_STANDARD: readonly {
 }[] = [
   {
     value: 500_000,
-    label: 'Maksimal Rp 500.000 / malam',
-    desc: 'Fokus pilihan hotel ekonomis dan bisnis ringkas.',
+    label: 'Hingga Rp 500.000',
+    desc: 'Hotel ekonomis & bisnis ringkas.',
   },
   {
     value: 700_000,
-    label: 'Maksimal Rp 700.000 / malam',
-    desc: 'Menjangkau hotel menengah dan bintang 4 di koridor interchange.',
+    label: 'Hingga Rp 700.000',
+    desc: 'Menengah nyaman & beberapa bintang 4.',
   },
   {
     value: 900_000,
-    label: 'Maksimal Rp 900.000 / malam',
-    desc: 'Mencakup hampir semua hotel bisnis dan keluarga populer.',
+    label: 'Hingga Rp 900.000',
+    desc: 'Hampir semua hotel bisnis & keluarga populer.',
   },
   {
     value: null,
-    label: 'Bebas (Semua Tarif)',
-    desc: 'Tampilkan seluruh hotel tanpa pembatasan harga maksimum.',
+    label: 'Bebas semua harga',
+    desc: 'Tampilkan seluruh pilihan tanpa batas tarif.',
   },
 ];
 
@@ -143,23 +142,23 @@ const BUDGET_OPTIONS_MULTI: readonly {
 }[] = [
   {
     value: 850_000,
-    label: 'Maksimal Rp 850.000 / malam',
-    desc: 'Cocok untuk Family Suite ekonomis, Apartment Suite, atau kamar kebijakan anak.',
+    label: 'Hingga Rp 850.000',
+    desc: 'Family suite ekonomis atau apartment suite.',
   },
   {
     value: 1_250_000,
-    label: 'Maksimal Rp 1.250.000 / malam',
-    desc: 'Menjangkau Suite bintang 4, Extra Bed, atau opsi 2 kamar hotel bisnis.',
+    label: 'Hingga Rp 1.250.000',
+    desc: 'Suite bintang 4, extra bed, atau 2 kamar bisnis.',
   },
   {
     value: 1_800_000,
-    label: 'Maksimal Rp 1.800.000 / malam',
-    desc: 'Mencakup 2-Bedroom Residence dan kamar connecting bintang 4.',
+    label: 'Hingga Rp 1.800.000',
+    desc: '2-Bedroom Residence & kamar connecting.',
   },
   {
     value: null,
-    label: 'Bebas (Semua Tarif)',
-    desc: 'Tampilkan seluruh opsi termasuk paket keluarga premium.',
+    label: 'Bebas semua harga',
+    desc: 'Tampilkan seluruh opsi keluarga termasuk premium.',
   },
 ];
 
@@ -170,25 +169,25 @@ const TOLL_OPTIONS: readonly {
 }[] = [
   {
     value: 'ALL',
-    label: 'Semua Gerbang Tol (Bebas)',
-    desc: 'Bandingkan seluruh hotel baik dari arah Karawang Barat maupun Timur.',
+    label: 'Semua Gerbang Tol',
+    desc: 'Bandingkan area Karawang Barat maupun Timur sekaligus.',
   },
   {
     value: 'GT Karawang Barat',
     label: 'GT Karawang Barat (KM 47)',
-    desc: 'Cocok untuk akses ke KIIC, Galuh Mas, Grand Taruma, dan Telukjambe.',
+    desc: 'Terdekat ke KIIC, Galuh Mas, Grand Taruma & Telukjambe.',
   },
   {
     value: 'GT Karawang Timur',
     label: 'GT Karawang Timur (KM 54)',
-    desc: 'Cocok untuk akses menuju Kawasan Industri Suryacipta dan sisi timur.',
+    desc: 'Terdekat ke Kawasan Industri Suryacipta & sisi timur.',
   },
 ];
 
 const STAR_CHOICES: readonly { value: number; label: string }[] = [
   { value: 0, label: 'Semua Bintang' },
-  { value: 3, label: 'Min. Bintang 3' },
-  { value: 4, label: 'Min. Bintang 4' },
+  { value: 3, label: 'Min. ★3' },
+  { value: 4, label: 'Min. ★4' },
 ];
 
 function weightsToTuple(weights: readonly CriterionWeight[]): [number, number, number, number, number] {
@@ -218,6 +217,9 @@ export function TravelerOnboardingModal({
   } = useAppState();
 
   const [stepIndex, setStepIndex] = useState(0);
+  const [slideDir, setSlideDir] = useState<'next' | 'prev'>('next');
+  const [matching, setMatching] = useState(false);
+  const [showTechDetail, setShowTechDetail] = useState(false);
   const [draftPresetId, setDraftPresetId] = useState<string>('standar-aktif');
   const [draftFilters, setDraftFilters] = useState<TravelerFilters>({
     maxRateIdr: null,
@@ -231,6 +233,7 @@ export function TravelerOnboardingModal({
 
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const matchTimerRef = useRef<number | null>(null);
   const onDismissRef = useRef(onDismissToPage);
   onDismissRef.current = onDismissToPage;
 
@@ -240,6 +243,9 @@ export function TravelerOnboardingModal({
   useEffect(() => {
     if (isOpen && !prevOpenRef.current) {
       setStepIndex(0);
+      setSlideDir('next');
+      setMatching(false);
+      setShowTechDetail(false);
       setDraftPresetId(
         traveler.activePresetId === 'kustom' ? 'standar-aktif' : traveler.activePresetId,
       );
@@ -255,6 +261,14 @@ export function TravelerOnboardingModal({
     }
     prevOpenRef.current = isOpen;
   }, [isOpen, traveler.activePresetId, traveler.filters]);
+
+  useEffect(() => {
+    return () => {
+      if (matchTimerRef.current !== null) {
+        window.clearTimeout(matchTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -310,6 +324,13 @@ export function TravelerOnboardingModal({
   const activePresetMeta =
     TRAVELER_PRESETS.find((p) => p.id === draftPresetId) ?? TRAVELER_PRESETS[0]!;
 
+  const goToStep = (target: number) => {
+    const clamped = Math.max(0, Math.min(TOTAL_WIZARD_STEPS - 1, target));
+    if (clamped === stepIndex) return;
+    setSlideDir(clamped > stepIndex ? 'next' : 'prev');
+    setStepIndex(clamped);
+  };
+
   const toggleFacility = (key: FacilityKey) => {
     setDraftFilters((prev) => {
       const exists = prev.requiredFacilities.includes(key);
@@ -327,6 +348,26 @@ export function TravelerOnboardingModal({
       presetId: draftPresetId,
       filters: draftFilters,
     });
+  };
+
+  const handleRevealResults = () => {
+    applyDraftNow();
+    setShowTechDetail(false);
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      onModeChange('result');
+      return;
+    }
+    setMatching(true);
+    if (matchTimerRef.current !== null) {
+      window.clearTimeout(matchTimerRef.current);
+    }
+    matchTimerRef.current = window.setTimeout(() => {
+      setMatching(false);
+      onModeChange('result');
+    }, 1050);
   };
 
   const handleRelaxFilters = () => {
@@ -364,11 +405,15 @@ export function TravelerOnboardingModal({
 
   const currentStep = STEP_META[stepIndex] ?? STEP_META[0];
   const visibleResults = draftEvaluation?.visibleResults ?? [];
+  const allGlobalResults = draftEvaluation?.allGlobalResults ?? visibleResults;
   const topWinner = visibleResults[0] ?? null;
-  const runnerUp = visibleResults[1] ?? null;
-  const thirdPlace = visibleResults[2] ?? null;
+  const runnerUps = visibleResults.slice(1, 3);
   const winnerDossier = topWinner ? buildHotelDossier(topWinner) : null;
   const winnerVisual = topWinner ? getHotelVisualProfile(topWinner.hotel) : null;
+  const winnerMatchPct = topWinner ? computeMatchPercent(topWinner, allGlobalResults) : 0;
+  const winnerReasons = topWinner
+    ? buildPlainLanguageReasons(topWinner, visibleResults, draftFilters.maxRateIdr)
+    : [];
 
   const activeGuestProfile: GuestOccupancyProfile = draftFilters.guestProfile ?? 'couple_2';
   const activeGuestMeta =
@@ -379,16 +424,16 @@ export function TravelerOnboardingModal({
 
   const selectedBudgetLabel =
     draftFilters.maxRateIdr === null
-      ? 'Semua tarif'
-      : `Maks. ${formatRupiah(draftFilters.maxRateIdr)}`;
+      ? 'Bebas tarif'
+      : `≤ ${formatRupiah(draftFilters.maxRateIdr)}`;
   const selectedTollLabel =
-    draftFilters.tollGate === 'ALL' ? 'Semua gerbang tol' : draftFilters.tollGate;
+    draftFilters.tollGate === 'ALL' ? 'Semua tol' : formatGateShort(draftFilters.tollGate);
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#F8F4EC]/55 p-0 backdrop-blur-md sm:items-center sm:p-4 lg:p-6"
+      className="backdrop-enter fixed inset-0 z-50 flex items-end justify-center bg-[#0f172a]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4 lg:p-6"
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
+        if (e.target === e.currentTarget && !matching) {
           onDismissToPage();
         }
       }}
@@ -397,21 +442,59 @@ export function TravelerOnboardingModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-modal-title"
-        className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-xl border-2 border-[var(--ink-primary)] bg-[var(--surface-paper)] shadow-[0_24px_60px_rgba(31,26,22,0.16)] sm:rounded-lg"
+        className="modal-enter flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-[var(--border-hairline)] bg-[var(--bg-card)] shadow-[var(--shadow-floating)] sm:rounded-2xl"
       >
-        {mode === 'wizard' ? (
+        {matching ? (
+          /* Playful Pin-Hop Matching Reveal State */
+          <div className="flex min-h-[380px] flex-col items-center justify-center px-6 py-12 text-center">
+            <div className="relative flex flex-col items-center">
+              <div className="pin-hop relative z-10 text-[var(--brand)]">
+                <RuteInapMark className="h-16 w-16" />
+              </div>
+              <div className="relative -mt-0.5 flex h-5 w-16 items-center justify-center">
+                <span
+                  aria-hidden="true"
+                  className="pin-ripple absolute h-4 w-10 rounded-[100%] border border-[var(--brand-bright)]"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pin-shadow h-1.5 w-8 rounded-[100%] bg-[var(--brand-deep)]"
+                />
+              </div>
+            </div>
+
+            <h2
+              id="onboarding-modal-title"
+              className="intro-wordmark mt-6 text-xl font-bold text-[var(--ink-primary)]"
+            >
+              Mencocokkan hotel paling pas...
+            </h2>
+            <p className="intro-tagline mt-1.5 max-w-sm text-xs text-[var(--ink-secondary)]">
+              Membandingkan {activePeriodHotels.length} hotel untuk{' '}
+              <strong>{activeGuestMeta.shortLabel}</strong> · {selectedBudgetLabel} ·{' '}
+              {selectedTollLabel}.
+            </p>
+            <div className="mt-5 h-1 w-40 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+              <div className="hotel-loader-bar h-full w-1/2 rounded-full bg-gradient-to-r from-[var(--brand)] via-[var(--brand-bright)] to-[var(--brand)]" />
+            </div>
+          </div>
+        ) : mode === 'wizard' ? (
           <>
-            {/* Top Progress & Dismiss Header */}
-            <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-5 py-4 sm:px-6">
+            {/* Interactive Step Header */}
+            <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 pb-4 pt-5 sm:px-6">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--brand-pine)]">
-                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                    Asisten Preferensi MOORA · {currentStep.code}
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--brand)]">
+                    <RuteInapMark className="h-4 w-4" />
+                    Asisten Rute Inap
+                    <span className="text-[var(--ink-muted)] font-medium">
+                      · {stepIndex + 1}/{TOTAL_WIZARD_STEPS}
+                    </span>
                   </span>
                   <h2
                     id="onboarding-modal-title"
-                    className="mt-1 font-display text-xl font-bold leading-snug text-[var(--ink-primary)] sm:text-2xl"
+                    key={`title-${stepIndex}`}
+                    className={`${slideDir === 'next' ? 'wizard-step-next' : 'wizard-step-prev'} mt-1.5 text-xl font-bold leading-snug text-[var(--ink-primary)] sm:text-[22px]`}
                   >
                     {currentStep.question}
                   </h2>
@@ -420,347 +503,393 @@ export function TravelerOnboardingModal({
                   ref={closeBtnRef}
                   type="button"
                   onClick={onDismissToPage}
-                  aria-label="Lewati dan tutup asisten"
-                  className="min-h-11 min-w-11 inline-flex shrink-0 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
+                  aria-label="Tutup asisten"
+                  className="min-h-10 min-w-10 inline-flex shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
+              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
                 {currentStep.helper}
               </p>
 
-              {/* Step Progress Bar */}
-              <div className="mt-3.5 grid grid-cols-5 gap-1.5" aria-hidden="true">
-                {Array.from({ length: TOTAL_WIZARD_STEPS }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className={`h-1.5 rounded-sm transition-colors ${
-                      idx <= stepIndex
-                        ? 'bg-[var(--brand-pine)]'
-                        : 'bg-[var(--border-hairline)]'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {/* Step Body */}
-            <div className="flex-1 overflow-y-auto px-5 py-5 editorial-scroll sm:px-6">
-              {stepIndex === 0 && (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {PURPOSE_OPTIONS.map((opt) => {
-                    const preset = TRAVELER_PRESETS.find((p) => p.id === opt.presetId);
-                    const active = draftPresetId === opt.presetId;
-                    return (
-                      <button
-                        key={opt.presetId}
-                        type="button"
-                        onClick={() => setDraftPresetId(opt.presetId)}
-                        className={`min-h-11 rounded-md border p-3.5 text-left transition-colors ${
-                          active
-                            ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-[var(--surface-paper)]'
-                            : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--brand-pine)] hover:bg-[var(--surface-muted)]'
+              {/* Clickable Stepper Pills */}
+              <div className="mt-4 grid grid-cols-5 gap-1.5" role="tablist" aria-label="Langkah asisten">
+                {STEP_META.map((meta, idx) => {
+                  const isCurrent = idx === stepIndex;
+                  const isDone = idx < stepIndex;
+                  return (
+                    <button
+                      key={meta.short}
+                      type="button"
+                      role="tab"
+                      aria-selected={isCurrent}
+                      onClick={() => goToStep(idx)}
+                      className="group flex flex-col gap-1.5 text-left"
+                    >
+                      <span
+                        className={`h-1.5 w-full rounded-full transition-all duration-300 ${
+                          isCurrent
+                            ? 'bg-[var(--brand)]'
+                            : isDone
+                              ? 'bg-[var(--brand-bright)]'
+                              : 'bg-[var(--bg-inset)] group-hover:bg-[#cbd5e1]'
+                        }`}
+                      />
+                      <span
+                        className={`hidden text-[10.5px] font-semibold transition-colors sm:block ${
+                          isCurrent
+                            ? 'text-[var(--brand)]'
+                            : isDone
+                              ? 'text-[var(--ink-secondary)]'
+                              : 'text-[var(--ink-muted)]'
                         }`}
                       >
-                        <div className="flex items-start gap-2.5">
-                          <PresetVignette presetId={opt.presetId} active={active} />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="text-sm font-bold leading-snug">
-                                {opt.headline}
-                              </span>
-                              {active && (
-                                <Check
-                                  className="mt-0.5 h-4 w-4 shrink-0 text-[#F7ECCF]"
-                                  aria-hidden="true"
-                                />
-                              )}
-                            </div>
-                            <p
-                              className={`mt-1 text-xs leading-relaxed ${
-                                active ? 'text-[#E4F1EB]' : 'text-[var(--ink-secondary)]'
-                              }`}
-                            >
-                              {opt.subline}
-                            </p>
-                            {preset && (
-                              <span
-                                className={`num-tabular mt-2 inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                                  active
-                                    ? 'bg-[#123B2B] text-[#F7ECCF]'
-                                    : 'bg-[var(--surface-muted)] text-[var(--ink-muted)]'
-                                }`}
-                              >
-                                Bobot: {preset.weights.join(' / ')}%
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                        {meta.short}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </header>
 
-              {stepIndex === 1 && (
-                <div className="space-y-4">
-                  <div className="space-y-2.5">
-                    {GUEST_OCCUPANCY_OPTIONS.map((opt) => {
-                      const active = activeGuestProfile === opt.id;
+            {/* Animated Step Body */}
+            <div className="editorial-scroll flex-1 overflow-y-auto overflow-x-hidden px-5 py-5 sm:px-6">
+              <div
+                key={`step-body-${stepIndex}`}
+                className={slideDir === 'next' ? 'wizard-step-next' : 'wizard-step-prev'}
+              >
+                {stepIndex === 0 && (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {PURPOSE_OPTIONS.map((opt) => {
+                      const active = draftPresetId === opt.presetId;
                       return (
                         <button
-                          key={opt.id}
+                          key={opt.presetId}
                           type="button"
-                          onClick={() => handleSelectDraftGuestProfile(opt.id)}
-                          className={`min-h-11 flex w-full items-center justify-between gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
+                          onClick={() => setDraftPresetId(opt.presetId)}
+                          className={`group rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${
                             active
-                              ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-[var(--surface-paper)]'
-                              : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--brand-pine)] hover:bg-[var(--surface-muted)]'
+                              ? 'border-[var(--brand)] bg-[var(--brand-soft)]/55 ring-2 ring-[var(--brand-soft)] shadow-[var(--shadow-card-hover)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-card)] shadow-[var(--shadow-card)] hover:border-[var(--brand-border)] hover:shadow-[var(--shadow-card-hover)]'
                           }`}
                         >
                           <div className="flex items-start gap-3">
-                            <Users
-                              className={`mt-0.5 h-4 w-4 shrink-0 ${
-                                active ? 'text-[#F7ECCF]' : 'text-[var(--brand-pine)]'
-                              }`}
-                              aria-hidden="true"
-                            />
-                            <div>
-                              <div className="text-sm font-bold">{opt.label}</div>
-                              <div
-                                className={`mt-0.5 text-xs ${
-                                  active ? 'text-[#E4F1EB]' : 'text-[var(--ink-secondary)]'
-                                }`}
-                              >
-                                {opt.description}
+                            <PresetVignette presetId={opt.presetId} active={active} />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <span
+                                  className={`text-sm font-bold leading-snug ${
+                                    active ? 'text-[var(--brand-deep)]' : 'text-[var(--ink-primary)]'
+                                  }`}
+                                >
+                                  {opt.headline}
+                                </span>
+                                <span
+                                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all ${
+                                    active
+                                      ? 'pop-in border-[var(--brand)] bg-[var(--brand)] text-white'
+                                      : 'border-[var(--border-strong)] bg-[var(--bg-card)]'
+                                  }`}
+                                >
+                                  {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                                </span>
                               </div>
+                              <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                                {opt.subline}
+                              </p>
                             </div>
                           </div>
-                          {active && (
-                            <Check className="h-4 w-4 shrink-0 text-[#F7ECCF]" aria-hidden="true" />
-                          )}
                         </button>
                       );
                     })}
                   </div>
+                )}
 
-                  {activeGuestProfile !== 'couple_2' && (
-                    <div className="space-y-2 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-3.5">
-                      <span className="block text-[11px] font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
-                        Preferensi Tambahan Kamar (Opsional)
-                      </span>
-                      <label className="min-h-11 flex items-center gap-2.5 rounded border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 text-xs text-[var(--ink-primary)]">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(draftFilters.requireSingleUnit)}
-                          onChange={(e) =>
-                            setDraftFilters((prev) => ({
-                              ...prev,
-                              requireSingleUnit: e.target.checked,
-                            }))
-                          }
-                          className="h-4 w-4 accent-[var(--brand-pine)]"
-                        />
-                        <span>
-                          Wajib 1 unit kamar besar (Family Suite / Residence / Apartemen, tidak
-                          pisah 2 kamar)
-                        </span>
-                      </label>
-
-                      {activeGuestProfile === 'family_kids' && (
-                        <label className="min-h-11 flex items-center gap-2.5 rounded border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3 py-2 text-xs text-[var(--ink-primary)]">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(draftFilters.kidFriendlyOnly)}
-                            onChange={(e) =>
-                              setDraftFilters((prev) => ({
-                                ...prev,
-                                kidFriendlyOnly: e.target.checked,
-                              }))
-                            }
-                            className="h-4 w-4 accent-[var(--brand-pine)]"
-                          />
-                          <span>
-                            Hanya tampilkan hotel ramah anak (tersedia kolam renang / fasilitas
-                            keluarga)
-                          </span>
-                        </label>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {stepIndex === 2 && (
-                <div className="space-y-2.5">
-                  {activeBudgetOptions.map((opt) => {
-                    const active = draftFilters.maxRateIdr === opt.value;
-                    return (
-                      <button
-                        key={opt.label}
-                        type="button"
-                        onClick={() =>
-                          setDraftFilters((prev) => ({ ...prev, maxRateIdr: opt.value }))
-                        }
-                        className={`min-h-11 flex w-full items-center justify-between gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
-                          active
-                            ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-[var(--surface-paper)]'
-                            : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--brand-pine)] hover:bg-[var(--surface-muted)]'
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <Wallet
-                            className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              active ? 'text-[#F7ECCF]' : 'text-[var(--brand-pine)]'
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <div>
-                            <div className="num-tabular text-sm font-bold">{opt.label}</div>
-                            <div
-                              className={`mt-0.5 text-xs ${
-                                active ? 'text-[#E4F1EB]' : 'text-[var(--ink-secondary)]'
-                              }`}
-                            >
-                              {opt.desc}
-                            </div>
-                          </div>
-                        </div>
-                        {active && (
-                          <Check className="h-4 w-4 shrink-0 text-[#F7ECCF]" aria-hidden="true" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {stepIndex === 3 && (
-                <div className="space-y-2.5">
-                  {TOLL_OPTIONS.map((opt) => {
-                    const active = draftFilters.tollGate === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() =>
-                          setDraftFilters((prev) => ({ ...prev, tollGate: opt.value }))
-                        }
-                        className={`min-h-11 flex w-full items-center justify-between gap-3 rounded-md border px-4 py-3 text-left transition-colors ${
-                          active
-                            ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-[var(--surface-paper)]'
-                            : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:border-[var(--brand-pine)] hover:bg-[var(--surface-muted)]'
-                        }`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <MapPin
-                            className={`mt-0.5 h-4 w-4 shrink-0 ${
-                              active ? 'text-[#F7ECCF]' : 'text-[var(--brand-pine)]'
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <div>
-                            <div className="text-sm font-bold">{opt.label}</div>
-                            <div
-                              className={`mt-0.5 text-xs ${
-                                active ? 'text-[#E4F1EB]' : 'text-[var(--ink-secondary)]'
-                              }`}
-                            >
-                              {opt.desc}
-                            </div>
-                          </div>
-                        </div>
-                        {active && (
-                          <Check className="h-4 w-4 shrink-0 text-[#F7ECCF]" aria-hidden="true" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {stepIndex === 4 && (
-                <div className="space-y-5">
-                  <div>
-                    <span className="block text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
-                      Minimal Kelas Bintang
-                    </span>
-                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      {STAR_CHOICES.map((opt) => {
-                        const active = draftFilters.minStars === opt.value;
+                {stepIndex === 1 && (
+                  <div className="space-y-4">
+                    <div className="space-y-2.5">
+                      {GUEST_OCCUPANCY_OPTIONS.map((opt) => {
+                        const active = activeGuestProfile === opt.id;
                         return (
                           <button
-                            key={opt.value}
+                            key={opt.id}
                             type="button"
-                            onClick={() =>
-                              setDraftFilters((prev) => ({ ...prev, minStars: opt.value }))
-                            }
-                            className={`min-h-11 rounded-md border px-3 py-2 text-xs font-bold transition-colors ${
+                            onClick={() => handleSelectDraftGuestProfile(opt.id)}
+                            className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
                               active
-                                ? 'border-[var(--brand-pine)] bg-[var(--brand-pine)] text-white'
-                                : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]'
+                                ? 'border-[var(--brand)] bg-[var(--brand-soft)]/55 ring-2 ring-[var(--brand-soft)]'
+                                : 'border-[var(--border-hairline)] bg-[var(--bg-card)] hover:border-[var(--brand-border)] hover:bg-[var(--bg-canvas)]'
                             }`}
                           >
-                            {opt.label}
+                            <div className="flex items-center gap-3">
+                              <span
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                                  active
+                                    ? 'bg-[var(--brand)] text-white'
+                                    : 'bg-[var(--bg-subtle)] text-[var(--brand)]'
+                                }`}
+                              >
+                                <Users className="h-4 w-4" aria-hidden="true" />
+                              </span>
+                              <div>
+                                <div className="text-sm font-bold text-[var(--ink-primary)]">
+                                  {opt.label}
+                                </div>
+                                <div className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                                  {opt.description}
+                                </div>
+                              </div>
+                            </div>
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                active
+                                  ? 'pop-in border-[var(--brand)] bg-[var(--brand)] text-white'
+                                  : 'border-[var(--border-strong)] bg-[var(--bg-card)]'
+                              }`}
+                            >
+                              {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
-                  </div>
 
-                  <div>
-                    <span className="block text-xs font-bold uppercase tracking-wider text-[var(--ink-secondary)]">
-                      Fasilitas Wajib Tersedia ({draftFilters.requiredFacilities.length} dipilih)
-                    </span>
-                    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {FACILITY_CATALOG.map((item) => {
-                        const checked = draftFilters.requiredFacilities.includes(item.key);
-                        return (
-                          <label
-                            key={item.key}
-                            className={`min-h-11 flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs transition-colors ${
-                              checked
-                                ? 'border-[var(--brand-pine)] bg-[var(--brand-pine-soft)] font-semibold text-[var(--ink-primary)]'
-                                : 'border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]'
+                    {activeGuestProfile !== 'couple_2' && (
+                      <div className="pop-in space-y-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+                        <span className="block text-[11px] font-bold text-[var(--ink-secondary)]">
+                          Opsi tambahan kamar
+                        </span>
+                        <label className="flex items-center gap-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 text-xs text-[var(--ink-primary)]">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(draftFilters.requireSingleUnit)}
+                            onChange={(e) =>
+                              setDraftFilters((prev) => ({
+                                ...prev,
+                                requireSingleUnit: e.target.checked,
+                              }))
+                            }
+                            className="h-4 w-4 accent-[var(--brand)]"
+                          />
+                          <span>Wajib 1 unit kamar besar (tidak pisah 2 kamar)</span>
+                        </label>
+
+                        {activeGuestProfile === 'family_kids' && (
+                          <label className="flex items-center gap-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3 py-2.5 text-xs text-[var(--ink-primary)]">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(draftFilters.kidFriendlyOnly)}
+                              onChange={(e) =>
+                                setDraftFilters((prev) => ({
+                                  ...prev,
+                                  kidFriendlyOnly: e.target.checked,
+                                }))
+                              }
+                              className="h-4 w-4 accent-[var(--brand)]"
+                            />
+                            <span>Hanya tampilkan hotel ramah anak (kolam / fasilitas keluarga)</span>
+                          </label>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {stepIndex === 2 && (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {activeBudgetOptions.map((opt) => {
+                      const active = draftFilters.maxRateIdr === opt.value;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          onClick={() =>
+                            setDraftFilters((prev) => ({ ...prev, maxRateIdr: opt.value }))
+                          }
+                          className={`flex flex-col justify-between gap-2 rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                            active
+                              ? 'border-[var(--brand)] bg-[var(--brand-soft)]/55 ring-2 ring-[var(--brand-soft)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-card)] hover:border-[var(--brand-border)] hover:bg-[var(--bg-canvas)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                                active
+                                  ? 'bg-[var(--brand)] text-white'
+                                  : 'bg-[var(--bg-subtle)] text-[var(--brand)]'
+                              }`}
+                            >
+                              <Wallet className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <span
+                              className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                                active
+                                  ? 'pop-in border-[var(--brand)] bg-[var(--brand)] text-white'
+                                  : 'border-[var(--border-strong)] bg-[var(--bg-card)]'
+                              }`}
+                            >
+                              {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                            </span>
+                          </div>
+                          <div>
+                            <div className="num-tabular text-sm font-bold text-[var(--ink-primary)]">
+                              {opt.label}
+                            </div>
+                            <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">{opt.desc}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {stepIndex === 3 && (
+                  <div className="space-y-2.5">
+                    {TOLL_OPTIONS.map((opt) => {
+                      const active = draftFilters.tollGate === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() =>
+                            setDraftFilters((prev) => ({ ...prev, tollGate: opt.value }))
+                          }
+                          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                            active
+                              ? 'border-[var(--brand)] bg-[var(--brand-soft)]/55 ring-2 ring-[var(--brand-soft)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-card)] hover:border-[var(--brand-border)] hover:bg-[var(--bg-canvas)]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <span
+                              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                                active
+                                  ? 'bg-[var(--brand)] text-white'
+                                  : 'bg-[var(--bg-subtle)] text-[var(--brand)]'
+                              }`}
+                            >
+                              <MapPin className="h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <div className="text-sm font-bold text-[var(--ink-primary)]">
+                                {opt.label}
+                              </div>
+                              <div className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                                {opt.desc}
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                              active
+                                ? 'pop-in border-[var(--brand)] bg-[var(--brand)] text-white'
+                                : 'border-[var(--border-strong)] bg-[var(--bg-card)]'
                             }`}
                           >
-                            <span className="flex items-center gap-2">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleFacility(item.key)}
-                                className="h-4 w-4 accent-[var(--brand-pine)]"
-                              />
-                              <span>{item.label}</span>
-                            </span>
-                            <span className="num-tabular text-[11px] text-[var(--ink-muted)]">
-                              +{item.points}
-                            </span>
-                          </label>
-                        );
-                      })}
+                            {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {stepIndex === 4 && (
+                  <div className="space-y-5">
+                    <div>
+                      <span className="block text-xs font-bold text-[var(--ink-primary)]">
+                        Kelas bintang minimal
+                      </span>
+                      <div className="mt-2 grid grid-cols-3 gap-2">
+                        {STAR_CHOICES.map((opt) => {
+                          const active = draftFilters.minStars === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() =>
+                                setDraftFilters((prev) => ({ ...prev, minStars: opt.value }))
+                              }
+                              className={`min-h-11 rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
+                                active
+                                  ? 'border-[var(--brand)] bg-[var(--brand)] text-white shadow-xs'
+                                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:border-[var(--brand-border)]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[var(--ink-primary)]">
+                          Fasilitas wajib
+                        </span>
+                        <span className="text-[11px] font-semibold text-[var(--brand)]">
+                          {draftFilters.requiredFacilities.length} dipilih
+                        </span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {FACILITY_CATALOG.map((item) => {
+                          const checked = draftFilters.requiredFacilities.includes(item.key);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() => toggleFacility(item.key)}
+                              aria-pressed={checked}
+                              className={`min-h-10 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                                checked
+                                  ? 'pop-in border-[var(--brand)] bg-[var(--brand)] text-white shadow-xs'
+                                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:border-[var(--brand-border)] hover:text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {checked && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                              {item.label}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
-            {/* Footer with live candidate count & navigation */}
-            <div className="border-t border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-5 py-3.5 sm:px-6">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-hairline)] bg-[var(--surface-paper)] px-3 py-2 text-xs">
-                <span className="flex items-center gap-1.5 font-medium text-[var(--ink-secondary)]">
-                  <Filter className="h-3.5 w-3.5 text-[var(--brand-pine)]" aria-hidden="true" />
-                  Kandidat cocok (periode <strong className="num-tabular">{selectedPeriodKey}</strong>):
-                </span>
-                {visibleResults.length > 0 ? (
-                  <span className="num-tabular font-bold text-[var(--brand-pine)]">
-                    {visibleResults.length} dari {activePeriodHotels.length} hotel aktif
-                  </span>
+            {/* Live Match Preview + Navigation Footer */}
+            <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-3.5 sm:px-6">
+              <div
+                key={`${visibleResults.length}-${topWinner?.hotel.code ?? 'none'}`}
+                className="pop-in mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2.5 text-xs"
+              >
+                {topWinner ? (
+                  <>
+                    <span className="flex min-w-0 items-center gap-2 text-[var(--ink-secondary)]">
+                      <span className="flex h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
+                      <span className="truncate">
+                        <strong className="num-tabular text-[var(--ink-primary)]">
+                          {visibleResults.length} hotel cocok
+                        </strong>{' '}
+                        · Teratas:{' '}
+                        <strong className="text-[var(--brand-deep)]">
+                          {topWinner.hotel.name}
+                        </strong>
+                      </span>
+                    </span>
+                    <span className="num-tabular shrink-0 rounded-md bg-[var(--brand-soft)] px-2 py-0.5 font-bold text-[var(--brand-ink)]">
+                      {winnerMatchPct}% Cocok
+                    </span>
+                  </>
                 ) : (
-                  <span className="font-bold text-[var(--cost-terracotta)]">
-                    0 hotel cocok (filter terlalu ketat)
+                  <span className="flex items-center gap-2 font-semibold text-[var(--cost)]">
+                    <span className="flex h-2 w-2 shrink-0 rounded-full bg-[var(--cost)]" />
+                    0 hotel cocok — coba longgarkan filter atau ubah batas harga
                   </span>
                 )}
               </div>
@@ -770,15 +899,15 @@ export function TravelerOnboardingModal({
                   <button
                     type="button"
                     onClick={onDismissToPage}
-                    className="min-h-11 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-4 py-2 text-xs font-semibold text-[var(--ink-secondary)] hover:bg-[var(--surface-muted)]"
+                    className="min-h-11 rounded-lg px-3.5 py-2 text-xs font-semibold text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
                   >
-                    Lewati Asisten
+                    Lewati dulu
                   </button>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setStepIndex((s) => Math.max(0, s - 1))}
-                    className="min-h-11 inline-flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
+                    onClick={() => goToStep(stepIndex - 1)}
+                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     Kembali
@@ -788,8 +917,8 @@ export function TravelerOnboardingModal({
                 {stepIndex < TOTAL_WIZARD_STEPS - 1 ? (
                   <button
                     type="button"
-                    onClick={() => setStepIndex((s) => Math.min(TOTAL_WIZARD_STEPS - 1, s + 1))}
-                    className="min-h-11 inline-flex items-center gap-1.5 rounded-md bg-[var(--brand-pine)] px-5 py-2 text-xs font-bold text-white hover:bg-[var(--brand-pine-hover)]"
+                    onClick={() => goToStep(stepIndex + 1)}
+                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] px-5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--brand-hover)]"
                   >
                     Lanjut
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -797,47 +926,37 @@ export function TravelerOnboardingModal({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      applyDraftNow();
-                      onModeChange('result');
-                    }}
-                    className="min-h-11 inline-flex items-center gap-1.5 rounded-md bg-[var(--brand-pine)] px-5 py-2 text-xs font-bold text-white hover:bg-[var(--brand-pine-hover)]"
+                    onClick={handleRevealResults}
+                    className="min-h-11 inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] px-5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--brand-hover)]"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-[#F7ECCF]" aria-hidden="true" />
-                    Lihat Hasil Rekomendasi
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    Temukan Hotelku
                   </button>
                 )}
               </div>
-            </div>
+            </footer>
           </>
         ) : (
           <>
-            {/* Pop-up 2: Dedicated Recommendation Result & Reason Notification */}
-            <div className="border-b border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-5 py-4 sm:px-6">
+            {/* Consumer-First Recommendation Result Reveal */}
+            <header className="border-b border-[var(--border-hairline)] bg-[var(--bg-card)] px-5 py-4 sm:px-6">
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--brand-pine)]">
-                    <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                    Hasil Rekomendasi Sistem MOORA
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--brand)]">
+                    <RuteInapMark className="h-4 w-4" />
+                    Rekomendasi Terbaik Untukmu
                   </span>
                   <h2
                     id="onboarding-modal-title"
-                    className="mt-1 font-display text-xl font-bold leading-snug text-[var(--ink-primary)] sm:text-2xl"
+                    className="mt-1 text-xl font-bold leading-snug text-[var(--ink-primary)] sm:text-2xl"
                   >
                     {topWinner
-                      ? `Pilihan Terbaik untuk Anda: ${topWinner.hotel.name}`
-                      : 'Belum Ada Hotel yang Cocok dengan Semua Filter'}
+                      ? topWinner.hotel.name
+                      : 'Belum ada hotel yang pas dengan semua filter'}
                   </h2>
                   <p className="mt-1 text-xs text-[var(--ink-secondary)]">
-                    Preferensi: <strong>{activePresetMeta.name}</strong> ·{' '}
-                    <strong>{activeGuestMeta.shortLabel}</strong> · {selectedBudgetLabel} ·{' '}
-                    {selectedTollLabel}
-                    {draftFilters.requireSingleUnit ? ' · Wajib 1 unit' : ''}
-                    {draftFilters.kidFriendlyOnly ? ' · Ramah anak' : ''}
-                    {draftFilters.minStars > 0 ? ` · Min. Bintang ${draftFilters.minStars}` : ''}
-                    {draftFilters.requiredFacilities.length > 0
-                      ? ` · ${draftFilters.requiredFacilities.length} fasilitas wajib`
-                      : ''}
+                    {activePresetMeta.name} · {activeGuestMeta.shortLabel} · {selectedBudgetLabel}{' '}
+                    · {selectedTollLabel}
                   </p>
                 </div>
                 <button
@@ -848,226 +967,211 @@ export function TravelerOnboardingModal({
                     onDismissToPage();
                   }}
                   aria-label="Tutup hasil rekomendasi"
-                  className="min-h-11 min-w-11 inline-flex shrink-0 items-center justify-center rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
+                  className="min-h-10 min-w-10 inline-flex shrink-0 items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-            </div>
+            </header>
 
-            <div className="flex-1 overflow-y-auto px-5 py-5 editorial-scroll sm:px-6">
+            <div className="editorial-scroll flex-1 overflow-y-auto px-5 py-5 sm:px-6">
               {topWinner && winnerDossier ? (
                 <div className="space-y-4">
-                  {/* Winner Feature Card */}
-                  <div className="monolith-pine overflow-hidden p-4 sm:p-5">
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-12 sm:items-center">
-                      {winnerVisual && (
-                        <div className="sm:col-span-5">
-                          <img
-                            src={winnerVisual.src}
-                            alt={winnerVisual.alt}
-                            className="aspect-[16/10] w-full rounded border border-[#5E8C79] bg-[#F8F4EC] object-cover object-center"
-                          />
+                  {/* #1 Hero Match Card */}
+                  <div className="card-enter overflow-hidden rounded-2xl border border-[var(--brand-border)] bg-[var(--bg-card)] shadow-[var(--shadow-card-hover)]">
+                    {winnerVisual && (
+                      <div className="relative aspect-[16/8] w-full overflow-hidden bg-[var(--bg-subtle)]">
+                        <img
+                          src={winnerVisual.src}
+                          alt={winnerVisual.alt}
+                          className="h-full w-full object-cover object-center"
+                        />
+                        <div className="absolute left-3 top-3 flex items-center gap-1.5">
+                          <span className="rounded-md bg-[var(--brand)] px-2.5 py-1 text-xs font-bold text-white shadow-xs">
+                            #1 Pilihan Teratas
+                          </span>
+                          <span className="num-tabular rounded-md bg-white/95 px-2.5 py-1 text-xs font-bold text-[var(--brand-deep)] shadow-xs">
+                            {winnerMatchPct}% Cocok
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="p-4 sm:p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--warm-bg)] px-2 py-0.5 font-semibold text-[var(--warm-ink)]">
+                              <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                              Bintang {topWinner.hotel.starClass} ·{' '}
+                              {topWinner.hotel.reviewRating.toFixed(1).replace('.', ',')}/5
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[var(--ink-secondary)]">
+                              <MapPin className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+                              {topWinner.hotel.area}
+                            </span>
+                          </div>
+                          <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+                            <Navigation className="h-3.5 w-3.5 text-[var(--brand)]" aria-hidden="true" />
+                            {topWinner.hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km (±
+                            {estimateDriveMinutes(topWinner.hotel.tollDistanceKm)} mnt) dari{' '}
+                            <strong>{topWinner.hotel.nearestTollGate}</strong>
+                          </p>
+                        </div>
+
+                        <div className="num-tabular sm:text-right">
+                          <div className="text-lg font-extrabold text-[var(--ink-primary)]">
+                            {formatRupiah(topWinner.hotel.roomRateIdr)}
+                          </div>
+                          <div className="text-[11px] text-[var(--ink-muted)]">per malam</div>
+                        </div>
+                      </div>
+
+                      {winnerReasons.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {winnerReasons.map((reason) => (
+                            <span
+                              key={reason}
+                              className="rounded-md bg-[var(--brand-soft)]/70 px-2.5 py-1 text-[11px] font-semibold text-[var(--brand-deep)]"
+                            >
+                              {reason}
+                            </span>
+                          ))}
                         </div>
                       )}
-                      <div className={winnerVisual ? 'sm:col-span-7' : 'sm:col-span-12'}>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="rounded bg-[#123B2B] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#F7ECCF] border border-[#5E8C79]">
-                            Peringkat #01 · {topWinner.hotel.code}
-                          </span>
-                          <span className="num-tabular font-display text-xl font-bold text-[#F7ECCF]">
-                            Yi = {topWinner.yi > 0 ? '+' : ''}
-                            {formatDecimal4(topWinner.yi)}
-                          </span>
-                        </div>
-                        <h3 className="mt-2 font-display text-xl font-bold leading-tight text-[#FCFBF7]">
-                          {topWinner.hotel.name}
-                        </h3>
-                        <p className="mt-0.5 text-xs text-[#E4F1EB]">
-                          {topWinner.hotel.area} · Bintang {topWinner.hotel.starClass}
-                        </p>
-                        {topWinner.roomOption && (
-                          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="rounded bg-[#123B2B] px-2 py-0.5 font-bold text-[#F7ECCF] border border-[#5E8C79]">
-                              {topWinner.roomOption.unitsRequired === 1 ? '1 Unit' : '2 Kamar'}
-                            </span>
-                            <span className="font-semibold text-[#FCFBF7]">
-                              {topWinner.roomOption.roomTypeName}
-                            </span>
-                          </div>
-                        )}
 
-                        <div className="num-tabular mt-3 grid grid-cols-2 gap-2 border-t border-[#5E8C79]/50 pt-3 text-xs">
-                          <div>
-                            <span className="block text-[10px] uppercase text-[#D1E5DC]">
-                              Tarif Kamar
-                            </span>
-                            <strong className="text-[#FCFBF7]">
-                              {formatRupiah(topWinner.hotel.roomRateIdr)}
+                      {topWinner.roomOption && topWinner.roomOption.profile !== 'couple_2' && (
+                        <p className="mt-3 rounded-lg bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--ink-secondary)]">
+                          Rekomendasi kamar:{' '}
+                          <strong className="text-[var(--ink-primary)]">
+                            {topWinner.roomOption.roomTypeName}
+                          </strong>{' '}
+                          ({topWinner.roomOption.unitsRequired === 1 ? '1 unit' : '2 kamar'}) —{' '}
+                          {topWinner.roomOption.kidPolicyNote}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Clickable Runner-ups */}
+                  {runnerUps.length > 0 && (
+                    <div>
+                      <p className="mb-2 text-xs font-bold text-[var(--ink-primary)]">
+                        Alternatif lain yang layak dilirik
+                      </p>
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        {runnerUps.map((alt) => {
+                          const altVis = getHotelVisualProfile(alt.hotel);
+                          const altPct = computeMatchPercent(alt, allGlobalResults);
+                          return (
+                            <button
+                              key={alt.hotel.code}
+                              type="button"
+                              onClick={() => {
+                                applyDraftNow();
+                                onCompleteAndOpenDetail(alt.hotel.code);
+                              }}
+                              className="group flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-card)] p-2.5 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--brand-border)] hover:shadow-[var(--shadow-card-hover)]"
+                            >
+                              <img
+                                src={altVis.src}
+                                alt={altVis.alt}
+                                className="h-16 w-20 shrink-0 rounded-lg object-cover"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5 text-[10.5px] font-bold">
+                                  <span className="text-[var(--ink-muted)]">#{alt.rank}</span>
+                                  <span className="num-tabular text-[var(--brand)]">
+                                    {altPct}% Cocok
+                                  </span>
+                                </div>
+                                <div className="truncate text-xs font-bold text-[var(--ink-primary)] group-hover:text-[var(--brand)]">
+                                  {alt.hotel.name}
+                                </div>
+                                <div className="num-tabular mt-0.5 text-[11px] font-semibold text-[var(--ink-secondary)]">
+                                  {formatRupiah(alt.hotel.roomRateIdr)}/malam
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Collapsible Technical MOORA Proof */}
+                  <section className="overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
+                    <button
+                      type="button"
+                      onClick={() => setShowTechDetail((v) => !v)}
+                      aria-expanded={showTechDetail}
+                      className="min-h-11 flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs font-semibold text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <BarChart3 className="h-4 w-4 text-[var(--brand)]" aria-hidden="true" />
+                        Mengapa {topWinner.hotel.name} menang? (Rincian MOORA)
+                      </span>
+                      <ChevronDown
+                        className={`h-4 w-4 transition-transform duration-200 ${
+                          showTechDetail ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <div className="accordion-content" data-open={showTechDetail}>
+                      <div className="accordion-inner">
+                        <div className="space-y-2 border-t border-[var(--border-hairline)] bg-[var(--bg-card)] p-4 text-xs text-[var(--ink-secondary)]">
+                          <div className="num-tabular flex items-center justify-between">
+                            <span>Nilai akhir Y<sub>i</sub></span>
+                            <strong className="text-[var(--brand)]">
+                              {topWinner.yi > 0 ? '+' : ''}
+                              {formatDecimal4(topWinner.yi)}
                             </strong>
                           </div>
-                          <div>
-                            <span className="block text-[10px] uppercase text-[#D1E5DC]">
-                              Jarak Tol Terdekat
-                            </span>
-                            <strong className="text-[#FCFBF7]">
-                              {topWinner.hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km (±
-                              {winnerDossier.route.estimatedMinutes} mnt)
+                          <div className="num-tabular flex items-center justify-between">
+                            <span>Benefit (+) / Cost (−)</span>
+                            <strong>
+                              <span className="text-[var(--brand)]">
+                                +{formatDecimal4(topWinner.benefitSum)}
+                              </span>
+                              {' / '}
+                              <span className="text-[var(--cost)]">
+                                -{formatDecimal4(topWinner.costSum)}
+                              </span>
                             </strong>
                           </div>
-                          <div>
-                            <span className="block text-[10px] uppercase text-[#D1E5DC]">
-                              Rating / Fasilitas
-                            </span>
-                            <strong className="text-[#FCFBF7]">
-                              {topWinner.hotel.reviewRating.toFixed(1).replace('.', ',')}/5,0 ·{' '}
-                              {topWinner.facilityIndex}/100
-                            </strong>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] uppercase text-[#D1E5DC]">
-                              Benefit (+) / Cost (-)
-                            </span>
-                            <strong className="text-[#F7ECCF]">
-                              +{formatDecimal4(topWinner.benefitSum)} / -
-                              {formatDecimal4(topWinner.costSum)}
-                            </strong>
-                          </div>
+                          <p className="pt-1 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                            Kontribusi tertinggi dari {winnerDossier.strongestBenefit.code}{' '}
+                            {winnerDossier.strongestBenefit.label} (+
+                            {formatDecimal4(winnerDossier.strongestBenefit.weightedV)}). Indeks
+                            fasilitas: {topWinner.facilityIndex}/100.
+                          </p>
                         </div>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Transparent MOORA Reasoning */}
-                  <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-canvas)] p-4">
-                    <h3 className="font-display text-base font-bold text-[var(--ink-primary)]">
-                      Alasan Sistem Merekomendasikan {topWinner.hotel.name}
-                    </h3>
-                    <ul className="mt-2.5 space-y-2 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-pine)]" />
-                        <span>
-                          <strong className="text-[var(--ink-primary)]">
-                            Skor Optimasi MOORA Tertinggi:
-                          </strong>{' '}
-                          Memperoleh nilai akhir{' '}
-                          <strong className="num-tabular text-[var(--brand-pine)]">
-                            Y<sub>i</sub> = {topWinner.yi > 0 ? '+' : ''}
-                            {formatDecimal4(topWinner.yi)}
-                          </strong>{' '}
-                          dari selisih total manfaat{' '}
-                          <span className="num-tabular">(+{formatDecimal4(topWinner.benefitSum)})</span>{' '}
-                          dikurangi beban biaya dan jarak{' '}
-                          <span className="num-tabular">(-{formatDecimal4(topWinner.costSum)})</span>
-                          {runnerUp
-                            ? `, unggul +${formatDecimal4(topWinner.yi - runnerUp.yi)} poin di atas peringkat #2 (${runnerUp.hotel.name}).`
-                            : ` dari seluruh kandidat yang lolos filter Anda.`}
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-pine)]" />
-                        <span>
-                          <strong className="text-[var(--ink-primary)]">
-                            Keunggulan Kriteria Paling Dominan ({winnerDossier.strongestBenefit.code}{' '}
-                            {winnerDossier.strongestBenefit.label}):
-                          </strong>{' '}
-                          Tercatat {winnerDossier.strongestBenefit.rawDisplay} (kategori{' '}
-                          {winnerDossier.strongestBenefit.categoryLabel}), menyumbang kontribusi
-                          terbobot terbesar sebesar{' '}
-                          <span className="num-tabular font-semibold text-[var(--brand-pine)]">
-                            +{formatDecimal4(winnerDossier.strongestBenefit.weightedV)}
-                          </span>{' '}
-                          sesuai profil <strong>{activePresetMeta.name}</strong>.
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-pine)]" />
-                        <span>
-                          <strong className="text-[var(--ink-primary)]">
-                            Efisiensi Tarif &amp; Akses Tol:
-                          </strong>{' '}
-                          Tarif {formatRupiah(topWinner.hotel.roomRateIdr)} per malam dan berjarak{' '}
-                          {topWinner.hotel.tollDistanceKm.toFixed(1).replace('.', ',')} km dari{' '}
-                          {topWinner.hotel.nearestTollGate} (±{winnerDossier.route.estimatedMinutes}{' '}
-                          menit berkendara), sehingga beban <em>Cost</em> tetap terjaga ringan.
-                        </span>
-                      </li>
-                      {topWinner.roomOption && (
-                        <li className="flex items-start gap-2">
-                          <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-pine)]" />
-                          <span>
-                            <strong className="text-[var(--ink-primary)]">
-                              Kesesuaian Tipe Kamar &amp; Kebijakan Tamu ({activeGuestMeta.shortLabel}):
-                            </strong>{' '}
-                            Merekomendasikan tipe <strong>{topWinner.roomOption.roomTypeName}</strong> (
-                            {topWinner.roomOption.maxCapacityLabel}). {topWinner.roomOption.kidPolicyNote}{' '}
-                            <span className="text-[var(--ink-muted)]">
-                              (Sumber acuan: {topWinner.roomOption.sourceLabel}).
-                            </span>
-                          </span>
-                        </li>
-                      )}
-                      <li className="flex items-start gap-2">
-                        <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-pine)]" />
-                        <span>
-                          <strong className="text-[var(--ink-primary)]">
-                            Kenyamanan &amp; Fasilitas:
-                          </strong>{' '}
-                          Rating ulasan {topWinner.hotel.reviewRating.toFixed(1).replace('.', ',')}{' '}
-                          / 5,0 ({winnerDossier.ratingCategory}) dengan indeks kelengkapan fasilitas{' '}
-                          <span className="num-tabular font-semibold">
-                            {topWinner.facilityIndex}/100
-                          </span>{' '}
-                          ({topWinner.hotel.facilities.length}/8 indikator tersedia).
-                        </span>
-                      </li>
-                    </ul>
-                  </div>
-
-                  {/* Runner-ups quick strip */}
-                  {(runnerUp || thirdPlace) && (
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-secondary)]">
-                      <span className="font-semibold text-[var(--ink-primary)]">
-                        Alternatif berikutnya:
-                      </span>
-                      {runnerUp && (
-                        <span className="num-tabular rounded border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 py-1">
-                          #2 {runnerUp.hotel.name} (Yi {runnerUp.yi > 0 ? '+' : ''}
-                          {formatDecimal4(runnerUp.yi)})
-                        </span>
-                      )}
-                      {thirdPlace && (
-                        <span className="num-tabular rounded border border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-2.5 py-1">
-                          #3 {thirdPlace.hotel.name} (Yi {thirdPlace.yi > 0 ? '+' : ''}
-                          {formatDecimal4(thirdPlace.yi)})
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  </section>
                 </div>
               ) : (
-                <div className="rounded-md border border-[var(--cost-terracotta-border)] bg-[var(--cost-terracotta-soft)] p-5 text-sm text-[var(--ink-primary)]">
-                  <p className="font-display text-base font-bold text-[var(--cost-terracotta)]">
-                    Kombinasi Filter Saat Ini Menghasilkan 0 Hotel
+                <div className="rounded-xl border border-[var(--cost-border)] bg-[var(--cost-soft)] p-5 text-sm">
+                  <p className="font-bold text-[var(--cost)]">
+                    Belum ada hotel di periode {selectedPeriodKey} yang cocok
                   </p>
                   <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                    Tidak ada hotel di periode {selectedPeriodKey} yang memenuhi seluruh batasan tarif,
-                    gerbang tol, kelas bintang, dan fasilitas wajib secara bersamaan. Anda dapat
-                    mengubah jawaban atau melonggarkan filter agar rekomendasi tetap memakai bobot{' '}
-                    <strong>{activePresetMeta.name}</strong>.
+                    Coba ubah salah satu jawaban atau longgarkan filter otomatis agar rekomendasi
+                    tetap memakai prioritas <strong>{activePresetMeta.name}</strong>.
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => onModeChange('wizard')}
-                      className="min-h-11 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-4 py-2 text-xs font-bold text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
+                      className="min-h-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-4 py-2 text-xs font-bold text-[var(--ink-primary)]"
                     >
                       Ubah Jawaban
                     </button>
                     <button
                       type="button"
                       onClick={handleRelaxFilters}
-                      className="min-h-11 rounded-md bg-[var(--brand-pine)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--brand-pine-hover)]"
+                      className="min-h-10 rounded-lg bg-[var(--brand)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--brand-hover)]"
                     >
                       Longgarkan Filter Otomatis
                     </button>
@@ -1076,59 +1180,58 @@ export function TravelerOnboardingModal({
               )}
             </div>
 
-            {/* Result Pop-up Footer */}
-            <div className="border-t border-[var(--border-hairline)] bg-[var(--surface-canvas)] px-5 py-3.5 sm:px-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onModeChange('wizard')}
-                    className="min-h-11 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
-                  >
-                    Ubah Jawaban
-                  </button>
-                  {topWinner && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        applyDraftNow();
-                        onCompleteAndOpenDetail(topWinner.hotel.code);
-                      }}
-                      className="min-h-11 rounded-md border border-[var(--brand-pine)] bg-[var(--brand-pine-soft)] px-3.5 py-2 text-xs font-bold text-[var(--brand-pine)] hover:bg-[#d5e9df]"
-                    >
-                      Lihat Detail &amp; Rute {topWinner.hotel.code}
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      applyDraftNow();
-                      onDismissToPage();
-                    }}
-                    className="min-h-11 rounded-md border border-[var(--border-strong)] bg-[var(--surface-paper)] px-4 py-2 text-xs font-bold text-[var(--ink-primary)] hover:bg-[var(--surface-muted)]"
-                  >
-                    Oke, Masuk Halaman Utama
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      applyDraftNow();
-                      onCompleteAndStartTour();
-                    }}
-                    className="min-h-11 inline-flex items-center gap-1.5 rounded-md bg-[var(--brand-pine)] px-4 py-2 text-xs font-bold text-white hover:bg-[var(--brand-pine-hover)]"
-                  >
-                    <Compass className="h-3.5 w-3.5 text-[#F7ECCF]" aria-hidden="true" />
-                    Oke, Mulai Panduan Web
-                  </button>
-                </div>
+            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-3.5 sm:px-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onModeChange('wizard')}
+                  className="min-h-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                >
+                  Ubah Jawaban
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    applyDraftNow();
+                    onCompleteAndStartTour();
+                  }}
+                  className="min-h-10 inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                >
+                  <Compass className="h-3.5 w-3.5 text-[var(--brand)]" aria-hidden="true" />
+                  Panduan Web
+                </button>
               </div>
-            </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    applyDraftNow();
+                    onDismissToPage();
+                  }}
+                  className="min-h-10 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] px-3.5 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                >
+                  Lihat Semua
+                </button>
+                {topWinner && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyDraftNow();
+                      onCompleteAndOpenDetail(topWinner.hotel.code);
+                    }}
+                    className="min-h-10 inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand)] px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[var(--brand-hover)]"
+                  >
+                    Lihat Detail &amp; Rute
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </footer>
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
